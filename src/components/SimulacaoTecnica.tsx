@@ -28,7 +28,557 @@ import SimulacaoCustom from "@/components/SimulacaoCustom";
 import WhatsappQrCard from "@/components/marketing/WhatsappQrCard";
 import { useUnidadeLookup } from "@/hooks/useUnidadeLookup";
 import DocumentModal from "@/components/DocumentModal";
-import PropostaClienteModal from "@/components/PropostaClienteModal";
+import PropostaClienteModal, { escapeHtml } from "@/components/PropostaClienteModal";
+import { OFFICIAL_LOGO_LOCAL, OFFICIAL_LOGO_PWA, OFFICIAL_LOGO_URL } from "@/components/SystemLogo";
+
+export const SIMULADOR_PDF_TITLE =
+  "💎 SIMULADOR CORRETOR DE ELITE 4.0 - SIMULAÇÕES PERSONALIZADAS";
+
+function isSafePrintImgSrc(src?: string | null): src is string {
+  if (!src) return false;
+  const trimmed = src.trim();
+  return (
+    trimmed.startsWith("/") ||
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("data:image/") ||
+    trimmed.startsWith("blob:")
+  );
+}
+
+async function loadWatermarkLogoDataUrl(): Promise<string | null> {
+  const sources = [OFFICIAL_LOGO_LOCAL, OFFICIAL_LOGO_PWA, OFFICIAL_LOGO_URL];
+
+  for (const src of sources) {
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.crossOrigin = "anonymous";
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error("Watermark image load failed"));
+        el.src = src;
+      });
+
+      const size = 520;
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) continue;
+
+      ctx.clearRect(0, 0, size, size);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(size / 2, size / 2, size / 2 - 8, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.clip();
+      ctx.drawImage(img, 8, 8, size - 16, size - 16);
+      ctx.restore();
+
+      return canvas.toDataURL("image/png");
+    } catch {
+      // Try next fallback logo
+    }
+  }
+
+  return null;
+}
+
+function openPrintHtmlInNewTab(html: string): void {
+  const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+  const blobUrl = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = blobUrl;
+  link.target = "_blank";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+}
+
+export interface SimulacaoTecnicaPrintParams {
+  fields: Record<string, string>;
+  results: CalcResults;
+  dataTexto: string;
+  watermarkSrc: string;
+  empImg?: string | null;
+  brokerImg?: string | null;
+}
+
+export function buildSimulacaoTecnicaPrintHtml(params: SimulacaoTecnicaPrintParams): string {
+  const { fields, results, dataTexto, watermarkSrc, empImg, brokerImg } = params;
+  const safeWatermark = isSafePrintImgSrc(watermarkSrc)
+    ? escapeHtml(watermarkSrc)
+    : escapeHtml(OFFICIAL_LOGO_LOCAL);
+  const safeEmpImg = isSafePrintImgSrc(empImg) ? escapeHtml(empImg) : "";
+  const safeBrokerImg = isSafePrintImgSrc(brokerImg) ? escapeHtml(brokerImg) : "";
+
+  const headerImagesHtml =
+    safeEmpImg || safeBrokerImg
+      ? `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+          <div>${safeEmpImg ? `<img src="${safeEmpImg}" alt="Empreendimento" style="max-height:70px;max-width:200px;object-fit:contain;border-radius:6px;" />` : ""}</div>
+          <div>${safeBrokerImg ? `<img src="${safeBrokerImg}" alt="Corretor" style="height:70px;width:70px;object-fit:cover;border-radius:50%;border:2px solid #C5A028;" />` : ""}</div>
+        </div>`
+      : "";
+
+  const basePosObras = Math.max(
+    0,
+    (parseCurrency(fields.lancamento || "") || 0) - (parseCurrency(fields.campanha || "") || 0),
+  );
+  const percTotalConstrutora = (
+    parseCurrency(fields.lancamento || "")
+      ? (results.subtotal / parseCurrency(fields.lancamento || "")) * 100
+      : 0
+  ).toFixed(2);
+
+  return `<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <title>${escapeHtml(SIMULADOR_PDF_TITLE)}</title>
+    <style>
+      @page { size: A4 portrait; margin: 12mm; }
+      * {
+        box-sizing: border-box;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      body {
+        font-family: 'Poppins', Arial, sans-serif;
+        padding: 20px;
+        margin: 0;
+        color: #0A192F;
+        background: #ffffff;
+      }
+      .print-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 12px 18px;
+        margin: -20px -20px 18px -20px;
+        background: #0A192F;
+        color: #ffffff;
+        border-bottom: 2px solid #C5A028;
+      }
+      .print-toolbar-title {
+        font-size: 12px;
+        font-weight: 700;
+        color: #E2C058;
+      }
+      .print-toolbar-btn {
+        cursor: pointer;
+        border: 0;
+        border-radius: 6px;
+        padding: 9px 16px;
+        font-size: 12px;
+        font-weight: 700;
+        background: linear-gradient(135deg, #D4AF37, #F1D37A);
+        color: #0A192F;
+      }
+      .watermark {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+        z-index: 0;
+      }
+      .watermark img {
+        width: 96mm;
+        height: 96mm;
+        object-fit: cover;
+        border-radius: 50%;
+        opacity: 0.08;
+        filter: grayscale(10%);
+      }
+      .watermark-caption {
+        margin-top: 4mm;
+        font-size: 8.5pt;
+        font-weight: 700;
+        letter-spacing: 1.8px;
+        text-transform: uppercase;
+        color: #0A192F;
+        opacity: 0.075;
+        text-align: center;
+        max-width: 150mm;
+      }
+      .print-content {
+        position: relative;
+        z-index: 1;
+        max-width: 820px;
+        margin: 0 auto;
+      }
+      h1 {
+        font-size: 15px;
+        text-align: center;
+        border-bottom: 2px solid #C5A028;
+        padding-bottom: 8px;
+        margin-top: 0;
+      }
+      .section {
+        margin: 14px 0;
+        padding: 12px;
+        border: 1px solid #d5dbe3;
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.84);
+        break-inside: avoid;
+      }
+      .section h2 {
+        font-size: 13px;
+        color: #0A192F;
+        border-bottom: 1px solid #C5A028;
+        padding-bottom: 4px;
+        margin-top: 0;
+        margin-bottom: 8px;
+      }
+      .row { display: flex; gap: 16px; margin: 6px 0; flex-wrap: wrap; }
+      .field { flex: 1; min-width: 180px; }
+      .field label { font-size: 10px; font-weight: 600; color: #555; display: block; }
+      .field span { font-size: 13px; font-weight: 600; }
+      .highlight { color: #C5A028; font-weight: 700; }
+      .legal-box {
+        margin: 18px 0 12px;
+        padding: 14px;
+        border: 1px solid #C5A028;
+        border-radius: 6px;
+        font-size: 11px;
+        color: #0A192F;
+        line-height: 1.6;
+        text-align: justify;
+        background: rgba(255, 255, 255, 0.86);
+        break-inside: avoid;
+      }
+      .footer {
+        text-align: center;
+        font-size: 10px;
+        font-weight: 700;
+        color: #475569;
+        margin-top: 14px;
+        border-top: 1px solid #ddd;
+        padding-top: 8px;
+      }
+      @media print {
+        body { padding: 0; }
+        .print-toolbar { display: none !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="print-toolbar">
+      <span class="print-toolbar-title">${escapeHtml(SIMULADOR_PDF_TITLE)}</span>
+      <button type="button" class="print-toolbar-btn" onclick="window.print()">Imprimir / Salvar PDF</button>
+    </div>
+
+    <div class="watermark" aria-hidden="true">
+      <img src="${safeWatermark}" alt="" onerror="this.onerror=null;this.src='${escapeHtml(OFFICIAL_LOGO_URL)}';" />
+      <div class="watermark-caption">SIMULADOR CORRETOR DE ELITE 4.0 - SIMULAÇÕES PERSONALIZADAS</div>
+    </div>
+
+    <div class="print-content">
+      ${headerImagesHtml}
+      <h1>${escapeHtml(SIMULADOR_PDF_TITLE)}</h1>
+      <p style="text-align:center;font-size:11px;color:#64748b;margin-top:4px;">${escapeHtml(dataTexto)}</p>
+
+      <div class="section">
+        <h2>Dados do Empreendimento</h2>
+        <div class="row">
+          <div class="field"><label>Empreendimento</label><span>${escapeHtml(fields.infoEmp || "-")}</span></div>
+          <div class="field"><label>Cliente</label><span>${escapeHtml(fields.infoCli || "-")}</span></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>Unidade m²</label><span>${escapeHtml(fields.infoM2 || "-")}</span></div>
+          <div class="field"><label>Andar</label><span>${escapeHtml(fields.infoAndar || "-")}</span></div>
+          <div class="field"><label>Apto</label><span>${escapeHtml(fields.infoApto || "-")}</span></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>Consultor</label><span>${escapeHtml(fields.infoCons || "-")}</span></div>
+          <div class="field"><label>CRECI</label><span>${escapeHtml(fields.infoCreci || "-")}</span></div>
+        </div>
+        ${fields.infoCpf ? `<div class="row"><div class="field"><label>CPF</label><span>${escapeHtml(fields.infoCpf)}</span></div></div>` : ""}
+      </div>
+
+      <div class="section">
+        <h2>Simulação Técnica (Empreendimento)</h2>
+        <div class="row">
+          <div class="field"><label>Valor Avaliação CAIXA</label><span>${escapeHtml(fields.avaliacao || "-")}</span></div>
+          <div class="field"><label>Valor de Lançamento</label><span>${escapeHtml(fields.lancamento || "-")}</span></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>Desconto de Lançamento</label><span>${escapeHtml(formatCurrency(results.descLanc))}</span></div>
+          <div class="field"><label>Doc + ITBI Grátis (4%)</label><span>${escapeHtml(formatCurrency(results.documentos))}</span></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>Desconto Campanha</label><span>${escapeHtml(fields.campanha || "-")}</span></div>
+          <div class="field"><label>Total Benefícios</label><span class="highlight">${escapeHtml(formatCurrency(results.beneficios))}</span></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>Parcela Aproximada CAIXA</h2>
+        <div class="row">
+          <div class="field"><label>Parcela Futura Caixa</label><span>${escapeHtml(fields.parcelaCaixa || "-")}</span></div>
+          <div class="field"><label>% Fase Obras</label><span>${escapeHtml(fields.percObras || "0")}%</span></div>
+          <div class="field"><label>Valor Aprox. Fase Obras</label><span>${escapeHtml(formatCurrency(results.futuroCaixa))}</span></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>Simulação Portal CAIXA</h2>
+        <div class="row">
+          <div class="field"><label>Simulação CAIXA</label><span>${escapeHtml(fields.aprovacao || "-")}</span></div>
+          <div class="field"><label>FGTS</label><span>${escapeHtml(fields.fgts || "-")}</span></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>Subsídio Gov.</label><span>${escapeHtml(fields.subsidio || "-")}</span></div>
+          <div class="field"><label>FGTS | Subsidio Estadual</label><span>${escapeHtml(fields.casa || "-")}</span></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>Total Aprovação</label><span class="highlight">${escapeHtml(formatCurrency(results.totalAprov))}${results.percAprov > 0 ? ` (${escapeHtml(results.percAprov.toFixed(2).replace(".", ","))}%)` : ""}</span></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>Entrada Construtora | Proposta Fluxo Pagamento</h2>
+        <div class="row">
+          <div class="field"><label>Entrada Cliente</label><span class="highlight">${escapeHtml(formatCurrency(results.entradaConstrutora))}</span></div>
+          <div class="field"><label>Ato Cliente</label><span>${escapeHtml(formatCurrency(results.atoClienteValor))}</span></div>
+          <div class="field"><label>Saldo Entrada</label><span>${escapeHtml(formatCurrency(Math.max(0, results.entradaConstrutora - results.atoClienteValor)))}</span></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>Sinal %</label><span>${escapeHtml(fields.resultPercentual || "0")}%</span></div>
+          <div class="field"><label>Sinal (R$)</label><span>${escapeHtml(formatCurrency(results.sinalValor))}</span></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>Fluxo Obras Const.</label><span>${escapeHtml(formatCurrency(results.fluxoObras))}</span></div>
+          <div class="field"><label>Fluxo Const. Adicional</label><span>${escapeHtml(fields.fluxoConstAdicional || "R$ 0,00")}</span></div>
+          <div class="field"><label>Nº Parcelas</label><span>${escapeHtml(fields.nrParcelasFluxo || "0")}</span></div>
+          <div class="field"><label>Total Fluxo Obras Const.</label><span class="highlight">${escapeHtml(formatCurrency(results.totalFluxoObrasConst))}</span></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>Total Intermediárias</label><span>${escapeHtml(fields.intermediarias || "-")}</span></div>
+          <div class="field"><label>Parcelas Intermediárias (${escapeHtml(fields.parcInterm || "0")}x)</label><span>${escapeHtml(formatCurrency(results.valorIntermParc))}</span></div>
+          <div class="field"><label>Parcela Chaves</label><span>${escapeHtml(fields.chaves || "-")}</span></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>Valor Construtora</label><span>${escapeHtml(formatCurrency(results.subtotal))}</span></div>
+          <div class="field"><label>Plano (meses)</label><span>${escapeHtml(fields.parcelasObras || "0")} meses</span></div>
+          <div class="field"><label>Percentual Total</label><span>${escapeHtml(percTotalConstrutora)}%</span></div>
+          <div class="field"><label>Valor Parcelas</label><span class="highlight">${escapeHtml(formatCurrency(results.valorObras))}</span></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>Saldo Financiamento Pós-Entrega/Plano (Pós-Obras)</h2>
+        <div class="row">
+          <div class="field">
+            <label>Percentual Máximo (%)</label>
+            <span>${escapeHtml(fields.percMaxPosObras || "0")}%</span>
+            <span style="font-size:9px;color:#555;display:block;">Do Lançamento (${escapeHtml(formatCurrency(basePosObras))})</span>
+          </div>
+          <div class="field"><label>Total Pós-Obras</label><span class="highlight">${escapeHtml(formatCurrency(results.totalPosObras))}</span></div>
+          <div class="field"><label>Plano (meses)</label><span>${escapeHtml(fields.planoMesesPosObras || "0")} meses</span></div>
+          <div class="field"><label>Prestação Estimada</label><span class="highlight">${escapeHtml(formatCurrency(results.prestacaoEstimadaPosObras))}/mês</span></div>
+        </div>
+      </div>
+
+      <div class="legal-box">
+        <strong>Aqui está o seu plano de obras conosco.</strong> Faremos uma simulação para validarmos sua margem no banco.<br/>
+        <strong>Aviso Legal:</strong> As condições apresentadas são simulações sujeitas à aprovação final e análise de crédito. Para garantirmos essas condições, o próximo passo é a análise de crédito oficial, onde o banco confirma a viabilidade da operação.
+      </div>
+
+      <div class="footer">${escapeHtml(SIMULADOR_PDF_TITLE)}</div>
+    </div>
+
+    <script>
+      window.addEventListener("load", function () {
+        setTimeout(function () {
+          try {
+            window.focus();
+            window.print();
+          } catch (e) {}
+        }, 260);
+      });
+    </script>
+  </body>
+</html>`;
+}
+
+export function buildSimulacaoModelo02PrintHtml(
+  params: SimulacaoTecnicaPrintParams & { dd: string; mm: string; yyyy: string; ref: string },
+): string {
+  const { fields, results, watermarkSrc, empImg, brokerImg, dd, mm, yyyy, ref } = params;
+  const safeWatermark = isSafePrintImgSrc(watermarkSrc)
+    ? escapeHtml(watermarkSrc)
+    : escapeHtml(OFFICIAL_LOGO_LOCAL);
+  const safeEmpImg = isSafePrintImgSrc(empImg) ? escapeHtml(empImg) : "";
+  const safeBrokerImg = isSafePrintImgSrc(brokerImg) ? escapeHtml(brokerImg) : "";
+
+  const cliente = fields.infoCli || "—";
+  const empreendimento = fields.infoEmp || "—";
+  const consultor = `${fields.infoCons || "—"}${fields.infoCreci ? ` (CRECI ${fields.infoCreci})` : ""}`;
+  const unidade = `${fields.infoApto ? `Apto ${fields.infoApto}` : "—"}${fields.infoAndar ? ` - Torre/Andar ${fields.infoAndar}` : ""}`;
+
+  const valorLanc = fields.lancamento || "R$ 0,00";
+  const valorAval = fields.avaliacao || "R$ 0,00";
+  const sinal = formatCurrency(results.sinalValor);
+  const nParc = fields.nrParcelasFluxo || "0";
+  const mensais = formatCurrency(results.totalFluxoObrasConst);
+  const nInterm = fields.parcInterm || "0";
+  const interm = fields.intermediarias || "R$ 0,00";
+  const fgts = fields.fgts || "R$ 0,00";
+  const subsidio = fields.subsidio || "R$ 0,00";
+  const chaves = fields.chaves || "R$ 0,00";
+  const atoCliente = formatCurrency(results.atoClienteValor);
+  const entradaConst = formatCurrency(results.entradaConstrutora);
+  const basePosObras = Math.max(
+    0,
+    (parseCurrency(fields.lancamento || "") || 0) - (parseCurrency(fields.campanha || "") || 0),
+  );
+  const percTotalConstrutora = (
+    parseCurrency(fields.lancamento || "")
+      ? (results.subtotal / parseCurrency(fields.lancamento || "")) * 100
+      : 0
+  ).toFixed(2);
+
+  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8">
+<title>Proposta Consultoria de Elite - ${escapeHtml(cliente)}</title>
+<style>
+  @page { size: A4 portrait; margin: 12mm; }
+  * {
+    box-sizing: border-box;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body { font-family: 'Poppins', Arial, sans-serif; line-height: 1.5; color: #0A192F; margin: 0; padding: 20px; background: #f3f4f6; }
+  .watermark {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .watermark img {
+    width: 96mm;
+    height: 96mm;
+    object-fit: cover;
+    border-radius: 50%;
+    opacity: 0.08;
+    filter: grayscale(10%);
+  }
+  .watermark-caption {
+    margin-top: 4mm;
+    font-size: 8.5pt;
+    font-weight: 700;
+    letter-spacing: 1.8px;
+    text-transform: uppercase;
+    color: #0A192F;
+    opacity: 0.075;
+    text-align: center;
+    max-width: 150mm;
+  }
+  .proposta-container { position: relative; z-index: 1; max-width: 820px; margin: auto; background: rgba(255,255,255,0.88); border: 1px solid #ddd; padding: 28px; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,0.08); }
+  .header { text-align: center; margin-bottom: 18px; border-bottom: 2px solid #C5A028; padding-bottom: 12px; }
+  .header-imgs { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .header-imgs img.emp { max-height: 60px; max-width: 180px; object-fit: contain; border-radius: 4px; }
+  .header-imgs img.broker { height: 60px; width: 60px; object-fit: cover; border-radius: 50%; border: 2px solid #C5A028; }
+  .header h1 { font-size: 20px; letter-spacing: 3px; margin: 6px 0; color: #0A192F; }
+  .header .brand { color: #C5A028; font-weight: 800; }
+  .header p { font-size: 11px; color: #555; margin: 4px 0; }
+  h2 { font-size: 13px; background: #0A192F; color: #C5A028; padding: 8px 12px; margin: 18px 0 10px; border-radius: 4px; letter-spacing: 1px; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 12px; background: rgba(255,255,255,0.82); }
+  th, td { border: 1px solid #ddd; padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background-color: rgba(244,244,244,0.88); color: #0A192F; font-weight: 700; width: 22%; }
+  .highlight { color: #C5A028; font-weight: 700; }
+  .legal { margin-top: 18px; padding: 12px; border: 1px solid #C5A028; border-radius: 6px; font-size: 10.5px; line-height: 1.5; text-align: justify; background: rgba(255,255,255,0.86); }
+  .footer { text-align: center; font-size: 10px; font-weight: 700; color: #475569; margin-top: 18px; border-top: 1px solid #eee; padding-top: 8px; }
+  @media print { body { background: #fff; padding: 0; } .proposta-container { box-shadow: none; border: none; border-radius: 0; background: transparent; } .no-print { display: none !important; } }
+  .actions { text-align: center; margin-top: 20px; }
+  .actions button { background: #C5A028; color: #0A192F; font-weight: bold; border: none; padding: 10px 28px; border-radius: 6px; cursor: pointer; font-size: 13px; letter-spacing: 1px; }
+</style></head><body>
+<div class="watermark" aria-hidden="true">
+  <img src="${safeWatermark}" alt="" onerror="this.onerror=null;this.src='${escapeHtml(OFFICIAL_LOGO_URL)}';" />
+  <div class="watermark-caption">SIMULADOR CORRETOR DE ELITE 4.0 - SIMULAÇÕES PERSONALIZADAS</div>
+</div>
+<div class="proposta-container">
+  <div class="header">
+    <div class="header-imgs">
+      <div>${safeEmpImg ? `<img class="emp" src="${safeEmpImg}" alt="Empreendimento" />` : ""}</div>
+      <div>${safeBrokerImg ? `<img class="broker" src="${safeBrokerImg}" alt="Corretor" />` : ""}</div>
+    </div>
+    <h1><span class="brand">CONSULTORIA DE ELITE</span></h1>
+    <p><strong>Ref:</strong> ${escapeHtml(ref)} &nbsp;|&nbsp; <strong>Emissão:</strong> ${escapeHtml(dd)}/${escapeHtml(mm)}/${escapeHtml(yyyy)}</p>
+  </div>
+
+  <h2>1. Identificação Geral</h2>
+  <table>
+    <tr><th>Cliente</th><td>${escapeHtml(cliente)}</td><th>Empreendimento</th><td>${escapeHtml(empreendimento)}</td></tr>
+    <tr><th>Consultor</th><td>${escapeHtml(consultor)}</td><th>Unidade</th><td>${escapeHtml(unidade)}</td></tr>
+    ${fields.infoCpf ? `<tr><th>CPF</th><td>${escapeHtml(fields.infoCpf)}</td><th>Metragem</th><td>${escapeHtml(fields.infoM2 || "—")} m²</td></tr>` : ""}
+  </table>
+
+  <h2>2. Engenharia de Valores</h2>
+  <table>
+    <tr><th>Ativo</th><th>Valor Lançamento</th><th>Valor Avaliação</th></tr>
+    <tr><td>Valor Global</td><td>${escapeHtml(valorLanc)}</td><td class="highlight">${escapeHtml(valorAval)}</td></tr>
+    <tr><td>Total Benefícios</td><td colspan="2" class="highlight">${escapeHtml(formatCurrency(results.beneficios))}</td></tr>
+  </table>
+
+  <h2>3. Entrada Construtora | Proposta Fluxo Pagamento</h2>
+  <table>
+    <tr><th>Componente</th><th>Valor</th></tr>
+    <tr><td>Entrada Cliente</td><td class="highlight">${escapeHtml(entradaConst)}</td></tr>
+    <tr><td>Ato Cliente</td><td>${escapeHtml(atoCliente)}</td></tr>
+    <tr><td>Saldo Entrada</td><td>${escapeHtml(formatCurrency(Math.max(0, results.entradaConstrutora - results.atoClienteValor)))}</td></tr>
+    <tr><td>Sinal %</td><td>${escapeHtml(fields.resultPercentual || "0")}%</td></tr>
+    <tr><td>Sinal (R$)</td><td>${escapeHtml(sinal)}</td></tr>
+    <tr><td>Fluxo Obras Const.</td><td>${escapeHtml(formatCurrency(results.fluxoObras))}</td></tr>
+    <tr><td>Fluxo Const. Adicional</td><td>${escapeHtml(fields.fluxoConstAdicional || "R$ 0,00")}</td></tr>
+    <tr><td>Nº Parcelas</td><td>${escapeHtml(nParc)}</td></tr>
+    <tr><td>Total Fluxo Obras Const.</td><td class="highlight">${escapeHtml(mensais)}</td></tr>
+    <tr><td>Total Intermediárias</td><td>${escapeHtml(interm)}</td></tr>
+    <tr><td>Parcelas Intermediárias (${escapeHtml(nInterm)}x)</td><td>${escapeHtml(formatCurrency(results.valorIntermParc))}</td></tr>
+    <tr><td>Parcela Chaves</td><td>${escapeHtml(chaves)}</td></tr>
+    <tr><td>Valor Construtora</td><td>${escapeHtml(formatCurrency(results.subtotal))}</td></tr>
+    <tr><td>Percentual Total (Valor Construtora)</td><td>${escapeHtml(percTotalConstrutora)}%</td></tr>
+    <tr><td>Plano de Obras</td><td>${escapeHtml(fields.parcelasObras || "0")} meses</td></tr>
+    <tr><td>Valor Parcelas Obras</td><td class="highlight">${escapeHtml(formatCurrency(results.valorObras))}</td></tr>
+    <tr><td>FGTS</td><td>${escapeHtml(fgts)}</td></tr>
+    <tr><td>Subsídio</td><td>${escapeHtml(subsidio)}</td></tr>
+  </table>
+
+  <h2>4. Saldo Financiamento Pós-Entrega/Plano (Pós-Obras)</h2>
+  <table>
+    <tr><th>Percentual Máximo (%)</th><td>${escapeHtml(fields.percMaxPosObras || "0")}%<br/><small style="font-size:9px;color:#555;">Do Lançamento: ${escapeHtml(formatCurrency(basePosObras))}</small></td><th>Total Pós-Obras</th><td class="highlight">${escapeHtml(formatCurrency(results.totalPosObras))}</td></tr>
+    <tr><th>Plano (meses)</th><td>${escapeHtml(fields.planoMesesPosObras || "0")} meses</td><th>Prestação Estimada</th><td class="highlight">${escapeHtml(formatCurrency(results.prestacaoEstimadaPosObras))}/mês</td></tr>
+  </table>
+
+  <h2>5. Aprovação CAIXA</h2>
+  <table>
+    <tr><th>Simulação CAIXA</th><td>${escapeHtml(fields.aprovacao || "—")}</td><th>Parcela Futura</th><td>${escapeHtml(fields.parcelaCaixa || "—")}</td></tr>
+    <tr><th>Total Aprovação</th><td colspan="3" class="highlight">${escapeHtml(formatCurrency(results.totalAprov))}${results.percAprov > 0 ? ` (${escapeHtml(results.percAprov.toFixed(2).replace(".", ","))}%)` : ""}</td></tr>
+  </table>
+
+  <div class="legal">
+    <strong>Aviso Legal:</strong> As condições apresentadas nesta proposta são simulações sujeitas à aprovação final e análise de crédito junto à instituição financeira. Para garantir essas condições, o próximo passo é a análise de crédito oficial, onde o banco confirma a viabilidade da operação.
+  </div>
+
+  <div class="footer">
+    ${escapeHtml(SIMULADOR_PDF_TITLE)} &nbsp;|&nbsp; Emitido em ${escapeHtml(dd)}/${escapeHtml(mm)}/${escapeHtml(yyyy)}
+  </div>
+
+  <div class="actions no-print">
+    <button type="button" onclick="window.print()">Imprimir / Salvar PDF</button>
+  </div>
+</div>
+<script>window.addEventListener("load",function(){setTimeout(function(){try{window.focus();window.print();}catch(e){}},260);});</script>
+</body></html>`;
+}
 
 const safeStorage = {
   getItem(key: string): string | null {
@@ -176,6 +726,17 @@ export default function SimulacaoTecnica({ adminData, onDataUpdate, isVisitor = 
       }));
     }
   }, [adminData]);
+
+  const [watermarkLogoDataUrl, setWatermarkLogoDataUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    loadWatermarkLogoDataUrl().then((url) => {
+      if (!cancelled && url) setWatermarkLogoDataUrl(url);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const [results, setResults] = useState<CalcResults>({
     descLanc: 0,
@@ -541,165 +1102,27 @@ export default function SimulacaoTecnica({ adminData, onDataUpdate, isVisitor = 
   };
 
   const handlePrint = () => {
-    const printContent = contentRef.current;
-    if (!printContent) return;
-
-    const printWindow = window.open("", "_blank");
-    if (!printWindow) return;
-
     const empImg = adminData?.imgEmp || logoEmp;
     const brokerImg = adminData?.imgBroker;
+    const watermarkSrc =
+      watermarkLogoDataUrl || `${window.location.origin}${OFFICIAL_LOGO_LOCAL}`;
 
-    const headerImagesHtml =
-      empImg || brokerImg
-        ? `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-          <div>${empImg ? `<img src="${empImg}" alt="Empreendimento" style="max-height:70px;max-width:200px;object-fit:contain;border-radius:6px;" />` : ""}</div>
-          <div>${brokerImg ? `<img src="${brokerImg}" alt="Corretor" style="height:70px;width:70px;object-fit:cover;border-radius:50%;border:2px solid #C5A028;" />` : ""}</div>
-        </div>`
-        : "";
-
-    printWindow.document.write(`
-      <html>
-        <head>
-          <title>Simulação - Corretor de Elite 4.0</title>
-          <style>
-            body { font-family: 'Poppins', Arial, sans-serif; padding: 20px; color: #0A192F; }
-            h1 { font-size: 16px; text-align: center; border-bottom: 2px solid #C5A028; padding-bottom: 8px; }
-            .section { margin: 16px 0; padding: 12px; border: 1px solid #ddd; border-radius: 6px; }
-            .section h2 { font-size: 13px; color: #0A192F; border-bottom: 1px solid #C5A028; padding-bottom: 4px; margin-bottom: 8px; }
-            .row { display: flex; gap: 16px; margin: 6px 0; flex-wrap: wrap; }
-            .field { flex: 1; min-width: 200px; }
-            .field label { font-size: 10px; font-weight: 600; color: #555; display: block; }
-            .field span { font-size: 13px; font-weight: 600; }
-            .highlight { color: #C5A028; font-weight: 700; }
-            .footer { text-align: center; font-size: 9px; color: #888; margin-top: 24px; border-top: 1px solid #ddd; padding-top: 8px; }
-            @media print { body { padding: 0; } }
-          </style>
-        </head>
-        <body>
-          ${headerImagesHtml}
-          <h1>💎 SIMULADOR CORRETOR DE ELITE 4.0</h1>
-          <p style="text-align:center;font-size:11px;color:#888;">${dataSimulacao()}</p>
-
-          <div class="section">
-            <h2>Dados do Empreendimento</h2>
-            <div class="row">
-              <div class="field"><label>Empreendimento</label><span>${fields.infoEmp || "-"}</span></div>
-              <div class="field"><label>Cliente</label><span>${fields.infoCli || "-"}</span></div>
-            </div>
-            <div class="row">
-              <div class="field"><label>Unidade m²</label><span>${fields.infoM2 || "-"}</span></div>
-              <div class="field"><label>Andar</label><span>${fields.infoAndar || "-"}</span></div>
-              <div class="field"><label>Apto</label><span>${fields.infoApto || "-"}</span></div>
-            </div>
-            <div class="row">
-              <div class="field"><label>Consultor</label><span>${fields.infoCons || "-"}</span></div>
-              <div class="field"><label>CRECI</label><span>${fields.infoCreci || "-"}</span></div>
-            </div>
-            ${fields.infoCpf ? `<div class="row"><div class="field"><label>CPF</label><span>${fields.infoCpf}</span></div></div>` : ""}
-          </div>
-
-          <div class="section">
-            <h2>Simulação Técnica (Empreendimento)</h2>
-            <div class="row">
-              <div class="field"><label>Valor Avaliação CAIXA</label><span>${fields.avaliacao || "-"}</span></div>
-              <div class="field"><label>Valor de Lançamento</label><span>${fields.lancamento || "-"}</span></div>
-            </div>
-            <div class="row">
-              <div class="field"><label>Desconto de Lançamento</label><span>${formatCurrency(results.descLanc)}</span></div>
-              <div class="field"><label>Doc + ITBI Grátis (4%)</label><span>${formatCurrency(results.documentos)}</span></div>
-            </div>
-            <div class="row">
-              <div class="field"><label>Desconto Campanha</label><span>${fields.campanha || "-"}</span></div>
-              <div class="field"><label>Total Benefícios</label><span class="highlight">${formatCurrency(results.beneficios)}</span></div>
-            </div>
-          </div>
-
-          <div class="section">
-            <h2>Parcela Aproximada CAIXA</h2>
-            <div class="row">
-              <div class="field"><label>Parcela Futura Caixa</label><span>${fields.parcelaCaixa || "-"}</span></div>
-              <div class="field"><label>% Fase Obras</label><span>${fields.percObras || "0"}%</span></div>
-              <div class="field"><label>Valor Aprox. Fase Obras</label><span>${formatCurrency(results.futuroCaixa)}</span></div>
-            </div>
-          </div>
-
-          <div class="section">
-            <h2>Simulação Portal CAIXA</h2>
-            <div class="row">
-              <div class="field"><label>Simulação CAIXA</label><span>${fields.aprovacao || "-"}</span></div>
-              <div class="field"><label>FGTS</label><span>${fields.fgts || "-"}</span></div>
-            </div>
-            <div class="row">
-              <div class="field"><label>Subsídio Gov.</label><span>${fields.subsidio || "-"}</span></div>
-              <div class="field"><label>FGTS | Subsidio Estadual</label><span>${fields.casa || "-"}</span></div>
-            </div>
-            <div class="row">
-              <div class="field"><label>Total Aprovação</label><span class="highlight">${formatCurrency(results.totalAprov)}${results.percAprov > 0 ? ` (${results.percAprov.toFixed(2).replace(".", ",")}%)` : ""}</span></div>
-            </div>
-          </div>
-
-          <div class="section">
-            <h2>Entrada Construtora | Proposta Fluxo Pagamento</h2>
-            <div class="row">
-              <div class="field"><label>Entrada Cliente</label><span class="highlight">${formatCurrency(results.entradaConstrutora)}</span></div>
-              <div class="field"><label>Ato Cliente</label><span>${formatCurrency(results.atoClienteValor)}</span></div>
-              <div class="field"><label>Saldo Entrada</label><span>${formatCurrency(Math.max(0, results.entradaConstrutora - results.atoClienteValor))}</span></div>
-            </div>
-            <div class="row">
-              <div class="field"><label>Sinal %</label><span>${fields.resultPercentual || "0"}%</span></div>
-              <div class="field"><label>Sinal (R$)</label><span>${formatCurrency(results.sinalValor)}</span></div>
-            </div>
-            <div class="row">
-              <div class="field"><label>Fluxo Obras Const.</label><span>${formatCurrency(results.fluxoObras)}</span></div>
-              <div class="field"><label>Fluxo Const. Adicional</label><span>${fields.fluxoConstAdicional || "R$ 0,00"}</span></div>
-              <div class="field"><label>Nº Parcelas</label><span>${fields.nrParcelasFluxo || "0"}</span></div>
-              <div class="field"><label>Total Fluxo Obras Const.</label><span class="highlight">${formatCurrency(results.totalFluxoObrasConst)}</span></div>
-            </div>
-            <div class="row">
-              <div class="field"><label>Total Intermediárias</label><span>${fields.intermediarias || "-"}</span></div>
-              <div class="field"><label>Parcelas Intermediárias (${fields.parcInterm}x)</label><span>${formatCurrency(results.valorIntermParc)}</span></div>
-              <div class="field"><label>Parcela Chaves</label><span>${fields.chaves || "-"}</span></div>
-            </div>
-            <div class="row">
-              <div class="field"><label>Valor Construtora</label><span>${formatCurrency(results.subtotal)}</span></div>
-              <div class="field"><label>Plano (meses)</label><span>${fields.parcelasObras} meses</span></div>
-              <div class="field"><label>Percentual Total</label><span>${(parseCurrency(fields.lancamento) ? (results.subtotal / parseCurrency(fields.lancamento)) * 100 : 0).toFixed(2)}%</span></div>
-              <div class="field"><label>Valor Parcelas</label><span class="highlight">${formatCurrency(results.valorObras)}</span></div>
-            </div>
-          </div>
-
-          <div class="section">
-            <h2>Saldo Financiamento Pós-Entrega/Plano (Pós-Obras)</h2>
-            <div class="row">
-              <div class="field">
-                <label>Percentual Máximo (%)</label>
-                <span>${fields.percMaxPosObras || "0"}%</span>
-                <span style="font-size:9px;color:#555;display:block;">Do Lançamento (${formatCurrency(Math.max(0, (parseCurrency(fields.lancamento) || 0) - (parseCurrency(fields.campanha) || 0)))})</span>
-              </div>
-              <div class="field"><label>Total Pós-Obras</label><span class="highlight">${formatCurrency(results.totalPosObras)}</span></div>
-              <div class="field"><label>Plano (meses)</label><span>${fields.planoMesesPosObras || "0"} meses</span></div>
-              <div class="field"><label>Prestação Estimada</label><span class="highlight">${formatCurrency(results.prestacaoEstimadaPosObras)}/mês</span></div>
-            </div>
-          </div>
-
-          <div style="margin:20px 0;padding:14px;border:1px solid #C5A028;border-radius:6px;font-size:11px;color:#0A192F;line-height:1.6;text-align:justify;">
-            <strong>Aqui está o seu plano de obras conosco.</strong> Faremos uma simulação para validarmos sua margem no banco.<br/>
-            <strong>Aviso Legal:</strong> As condições apresentadas são simulações sujeitas à aprovação final e análise de crédito. Para garantirmos essas condições, o próximo passo é a análise de crédito oficial, onde o banco confirma a viabilidade da operação.
-          </div>
-        </body>
-      </html>
-    `);
-    printWindow.document.close();
-    printWindow.print();
+    const html = buildSimulacaoTecnicaPrintHtml({
+      fields,
+      results,
+      dataTexto: dataSimulacao(),
+      watermarkSrc,
+      empImg,
+      brokerImg,
+    });
+    openPrintHtmlInNewTab(html);
   };
 
   const handlePrintModelo02 = () => {
-    const printWindow = window.open("", "_blank");
-    if (!printWindow) return;
-
     const empImg = adminData?.imgEmp || logoEmp;
     const brokerImg = adminData?.imgBroker;
+    const watermarkSrc =
+      watermarkLogoDataUrl || `${window.location.origin}${OFFICIAL_LOGO_LOCAL}`;
 
     const hoje = new Date();
     const dd = String(hoje.getDate()).padStart(2, "0");
@@ -707,122 +1130,19 @@ export default function SimulacaoTecnica({ adminData, onDataUpdate, isVisitor = 
     const yyyy = hoje.getFullYear();
     const ref = `#${yyyy}-${String(Math.floor(Math.random() * 9000) + 1000)}`;
 
-    const cliente = fields.infoCli || "—";
-    const empreendimento = fields.infoEmp || "—";
-    const consultor = `${fields.infoCons || "—"}${fields.infoCreci ? ` (CRECI ${fields.infoCreci})` : ""}`;
-    const unidade = `${fields.infoApto ? `Apto ${fields.infoApto}` : "—"}${fields.infoAndar ? ` - Torre/Andar ${fields.infoAndar}` : ""}`;
-
-    const valorLanc = fields.lancamento || "R$ 0,00";
-    const valorAval = fields.avaliacao || "R$ 0,00";
-
-    const sinal = formatCurrency(results.sinalValor);
-    const nParc = fields.nrParcelasFluxo || "0";
-    const mensais = formatCurrency(results.totalFluxoObrasConst);
-    const nInterm = fields.parcInterm || "0";
-    const interm = fields.intermediarias || "R$ 0,00";
-    const fgts = fields.fgts || "R$ 0,00";
-    const subsidio = fields.subsidio || "R$ 0,00";
-    const chaves = fields.chaves || "R$ 0,00";
-    const atoCliente = formatCurrency(results.atoClienteValor);
-    const entradaConst = formatCurrency(results.entradaConstrutora);
-
-    printWindow.document.write(`<!DOCTYPE html><html lang="pt-br"><head><meta charset="UTF-8">
-<title>Proposta Consultoria de Elite - ${cliente}</title>
-<style>
-  body { font-family: 'Poppins', Arial, sans-serif; line-height: 1.5; color: #0A192F; margin: 0; padding: 20px; background: #f3f4f6; }
-  .proposta-container { max-width: 820px; margin: auto; background: #fff; border: 1px solid #ddd; padding: 28px; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,0.08); }
-  .header { text-align: center; margin-bottom: 18px; border-bottom: 2px solid #C5A028; padding-bottom: 12px; }
-  .header-imgs { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-  .header-imgs img.emp { max-height: 60px; max-width: 180px; object-fit: contain; border-radius: 4px; }
-  .header-imgs img.broker { height: 60px; width: 60px; object-fit: cover; border-radius: 50%; border: 2px solid #C5A028; }
-  .header h1 { font-size: 20px; letter-spacing: 3px; margin: 6px 0; color: #0A192F; }
-  .header .brand { color: #C5A028; font-weight: 800; }
-  .header p { font-size: 11px; color: #555; margin: 4px 0; }
-  h2 { font-size: 13px; background: #0A192F; color: #C5A028; padding: 8px 12px; margin: 18px 0 10px; border-radius: 4px; letter-spacing: 1px; }
-  table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 12px; }
-  th, td { border: 1px solid #ddd; padding: 8px 10px; text-align: left; vertical-align: top; }
-  th { background-color: #f4f4f4; color: #0A192F; font-weight: 700; width: 22%; }
-  .highlight { color: #C5A028; font-weight: 700; }
-  .legal { margin-top: 18px; padding: 12px; border: 1px solid #C5A028; border-radius: 6px; font-size: 10.5px; line-height: 1.5; text-align: justify; }
-  .footer { text-align: center; font-size: 10px; color: #888; margin-top: 18px; border-top: 1px solid #eee; padding-top: 8px; }
-  @media print { body { background: #fff; padding: 0; } .proposta-container { box-shadow: none; border: none; border-radius: 0; } .no-print { display: none !important; } }
-  .actions { text-align: center; margin-top: 20px; }
-  .actions button { background: #C5A028; color: #0A192F; font-weight: bold; border: none; padding: 10px 28px; border-radius: 6px; cursor: pointer; font-size: 13px; letter-spacing: 1px; }
-</style></head><body>
-<div class="proposta-container">
-  <div class="header">
-    <div class="header-imgs">
-      <div>${empImg ? `<img class="emp" src="${empImg}" alt="Empreendimento" />` : ""}</div>
-      <div>${brokerImg ? `<img class="broker" src="${brokerImg}" alt="Corretor" />` : ""}</div>
-    </div>
-    <h1><span class="brand">CONSULTORIA DE ELITE</span></h1>
-    <p><strong>Ref:</strong> ${ref} &nbsp;|&nbsp; <strong>Emissão:</strong> ${dd}/${mm}/${yyyy}</p>
-  </div>
-
-  <h2>1. Identificação Geral</h2>
-  <table>
-    <tr><th>Cliente</th><td>${cliente}</td><th>Empreendimento</th><td>${empreendimento}</td></tr>
-    <tr><th>Consultor</th><td>${consultor}</td><th>Unidade</th><td>${unidade}</td></tr>
-    ${fields.infoCpf ? `<tr><th>CPF</th><td>${fields.infoCpf}</td><th>Metragem</th><td>${fields.infoM2 || "—"} m²</td></tr>` : ""}
-  </table>
-
-  <h2>2. Engenharia de Valores</h2>
-  <table>
-    <tr><th>Ativo</th><th>Valor Lançamento</th><th>Valor Avaliação</th></tr>
-    <tr><td>Valor Global</td><td>${valorLanc}</td><td class="highlight">${valorAval}</td></tr>
-    <tr><td>Total Benefícios</td><td colspan="2" class="highlight">${formatCurrency(results.beneficios)}</td></tr>
-  </table>
-
-  <h2>3. Entrada Construtora | Proposta Fluxo Pagamento</h2>
-  <table>
-    <tr><th>Componente</th><th>Valor</th></tr>
-    <tr><td>Entrada Cliente</td><td class="highlight">${entradaConst}</td></tr>
-    <tr><td>Ato Cliente</td><td>${atoCliente}</td></tr>
-    <tr><td>Saldo Entrada</td><td>${formatCurrency(Math.max(0, results.entradaConstrutora - results.atoClienteValor))}</td></tr>
-    <tr><td>Sinal %</td><td>${fields.resultPercentual || "0"}%</td></tr>
-    <tr><td>Sinal (R$)</td><td>${sinal}</td></tr>
-    <tr><td>Fluxo Obras Const.</td><td>${formatCurrency(results.fluxoObras)}</td></tr>
-    <tr><td>Fluxo Const. Adicional</td><td>${fields.fluxoConstAdicional || "R$ 0,00"}</td></tr>
-    <tr><td>Nº Parcelas</td><td>${nParc}</td></tr>
-    <tr><td>Total Fluxo Obras Const.</td><td class="highlight">${mensais}</td></tr>
-    <tr><td>Total Intermediárias</td><td>${interm}</td></tr>
-    <tr><td>Parcelas Intermediárias (${nInterm}x)</td><td>${formatCurrency(results.valorIntermParc)}</td></tr>
-    <tr><td>Parcela Chaves</td><td>${chaves}</td></tr>
-    <tr><td>Valor Construtora</td><td>${formatCurrency(results.subtotal)}</td></tr>
-    <tr><td>Percentual Total (Valor Construtora)</td><td>${(parseCurrency(fields.lancamento) ? (results.subtotal / parseCurrency(fields.lancamento)) * 100 : 0).toFixed(2)}%</td></tr>
-    <tr><td>Plano de Obras</td><td>${fields.parcelasObras || "0"} meses</td></tr>
-    <tr><td>Valor Parcelas Obras</td><td class="highlight">${formatCurrency(results.valorObras)}</td></tr>
-    <tr><td>FGTS</td><td>${fgts}</td></tr>
-    <tr><td>Subsídio</td><td>${subsidio}</td></tr>
-  </table>
-
-  <h2>4. Saldo Financiamento Pós-Entrega/Plano (Pós-Obras)</h2>
-  <table>
-    <tr><th>Percentual Máximo (%)</th><td>${fields.percMaxPosObras || "0"}%<br/><small style="font-size:9px;color:#555;">Do Lançamento: ${formatCurrency(Math.max(0, (parseCurrency(fields.lancamento) || 0) - (parseCurrency(fields.campanha) || 0)))}</small></td><th>Total Pós-Obras</th><td class="highlight">${formatCurrency(results.totalPosObras)}</td></tr>
-    <tr><th>Plano (meses)</th><td>${fields.planoMesesPosObras || "0"} meses</td><th>Prestação Estimada</th><td class="highlight">${formatCurrency(results.prestacaoEstimadaPosObras)}/mês</td></tr>
-  </table>
-
-  <h2>5. Aprovação CAIXA</h2>
-  <table>
-    <tr><th>Simulação CAIXA</th><td>${fields.aprovacao || "—"}</td><th>Parcela Futura</th><td>${fields.parcelaCaixa || "—"}</td></tr>
-    <tr><th>Total Aprovação</th><td colspan="3" class="highlight">${formatCurrency(results.totalAprov)}${results.percAprov > 0 ? ` (${results.percAprov.toFixed(2).replace(".", ",")}%)` : ""}</td></tr>
-  </table>
-
-  <div class="legal">
-    <strong>Aviso Legal:</strong> As condições apresentadas nesta proposta são simulações sujeitas à aprovação final e análise de crédito junto à instituição financeira. Para garantir essas condições, o próximo passo é a análise de crédito oficial, onde o banco confirma a viabilidade da operação.
-  </div>
-
-  <div class="footer">
-    💎 SIMULADOR CORRETOR DE ELITE 4.0 &nbsp;|&nbsp; Emitido em ${dd}/${mm}/${yyyy}
-  </div>
-
-  <div class="actions no-print">
-    <button onclick="window.print()">Imprimir / Salvar PDF</button>
-  </div>
-</div>
-<script>window.onload=function(){setTimeout(function(){window.print();},300);}</script>
-</body></html>`);
-    printWindow.document.close();
+    const html = buildSimulacaoModelo02PrintHtml({
+      fields,
+      results,
+      dataTexto: dataSimulacao(),
+      watermarkSrc,
+      empImg,
+      brokerImg,
+      dd,
+      mm,
+      yyyy,
+      ref,
+    });
+    openPrintHtmlInNewTab(html);
   };
 
   const handleEmail = () => {
