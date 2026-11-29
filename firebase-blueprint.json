@@ -558,6 +558,114 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "ImobiliariaRecord": {
+      "title": "ImobiliariaRecord",
+      "description": "Registered Real Estate Agency (Imobiliária) profile and branding personalization stored in Firestore.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Sanitized unique document ID matching the Firestore document key.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nome": {
+          "type": "string",
+          "description": "Real estate agency trade or legal name.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "endereco": {
+          "type": "string",
+          "description": "Physical street address of the agency (PII).",
+          "maxLength": 180
+        },
+        "contato": {
+          "type": "string",
+          "description": "Phone or WhatsApp contact number (PII).",
+          "maxLength": 60
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Normalized lowercase agency contact/owner email address (PII).",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "site": {
+          "type": "string",
+          "description": "Agency website URL.",
+          "maxLength": 140
+        },
+        "usarCoresPersonalizadas": {
+          "type": "boolean",
+          "description": "Whether custom brand colors should override the default simulator palette when applied."
+        },
+        "corPrimaria": {
+          "type": "string",
+          "description": "Primary brand color in hexadecimal format (#RGB or #RRGGBB).",
+          "minLength": 4,
+          "maxLength": 7,
+          "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+        },
+        "corSecundaria": {
+          "type": "string",
+          "description": "Secondary brand accent color in hexadecimal format (#RGB or #RRGGBB).",
+          "minLength": 4,
+          "maxLength": 7,
+          "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+        },
+        "logo": {
+          "type": "string",
+          "description": "Compressed agency logo data URL (<= 120,000 chars) rendered in the simulator header when applied.",
+          "maxLength": 120000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ativa", "inativa"],
+          "description": "Operational status of the agency registration.",
+          "maxLength": 16
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning account (immutable).",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who created the record (immutable).",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of initial registration (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "id",
+        "nome",
+        "email",
+        "usarCoresPersonalizadas",
+        "corPrimaria",
+        "corSecundaria",
+        "status",
+        "ownerUid",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -580,6 +688,10 @@
     "/tenant_records/{recordId}": {
       "schema": { "$ref": "#/entities/TenantBusinessRecord" },
       "description": "Multi-tenant isolated business records (simulations, leads, proposals) strictly scoped by tenantId + corretorEmail/imobiliariaEmail."
+    },
+    "/imobiliarias/{imobiliariaId}": {
+      "schema": { "$ref": "#/entities/ImobiliariaRecord" },
+      "description": "Real estate agency registry storing contact details, logo, and optional custom color palettes. Isolated to verified admins and owning agencies."
     }
   }
 }

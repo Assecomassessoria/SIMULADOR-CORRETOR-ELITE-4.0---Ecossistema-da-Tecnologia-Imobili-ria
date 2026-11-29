@@ -34,6 +34,13 @@ import SystemLogo from "@/components/SystemLogo";
 import AccessDatabasePanel from "@/components/AccessDatabasePanel";
 import PersonalSecurityModal from "@/components/PersonalSecurityModal";
 import { getActiveTenant, type TenantConfig } from "@/lib/tenant";
+import {
+  getImobiliariaConfig,
+  hasImobiliariaHeaderBranding,
+  buildImobiliariaHeaderSubtitle,
+  IMOBILIARIA_UPDATED_EVENT,
+  type ImobiliariaConfig,
+} from "@/lib/imobiliariaConfig";
 import { useFirebaseAuth } from "@/contexts/FirebaseContext";
 
 import {
@@ -111,6 +118,16 @@ const Index = () => {
   const [showLicenseBanner, setShowLicenseBanner] = useState(true);
   const [calcOpen, setCalcOpen] = useState(false);
   const [activeTenant, setActiveTenant] = useState<TenantConfig | null>(() => getActiveTenant());
+  const [imobiliaria, setImobiliaria] = useState<ImobiliariaConfig>(() => getImobiliariaConfig());
+
+  useEffect(() => {
+    const onImobiliariaUpdate = (event: Event) => {
+      const detail = (event as CustomEvent<ImobiliariaConfig>).detail;
+      setImobiliaria(detail ?? getImobiliariaConfig());
+    };
+    window.addEventListener(IMOBILIARIA_UPDATED_EVENT, onImobiliariaUpdate);
+    return () => window.removeEventListener(IMOBILIARIA_UPDATED_EVENT, onImobiliariaUpdate);
+  }, []);
 
   // Banner: 30s visível, 90s ausente, ciclo
   useEffect(() => {
@@ -251,10 +268,21 @@ const Index = () => {
       >
         <div className="max-w-7xl 2xl:max-w-[1550px] mx-auto px-4 py-3 flex items-center gap-3">
           <div className="flex items-center gap-2 flex-shrink-0">
-            <SystemLogo
-              className="w-11 h-11 object-cover rounded-lg flex-shrink-0 border border-gold/40 shadow-md shadow-gold/10"
-              alt="Logo Oficial Simulador Corretor de Elite 4.0"
-            />
+            {!activeTenant && imobiliaria.logo ? (
+              <img
+                src={imobiliaria.logo}
+                alt={imobiliaria.nome.trim() || "Logo da Imobiliária"}
+                className="h-11 max-w-[132px] object-contain rounded-lg flex-shrink-0 bg-white/95 p-1 border border-gold/40 shadow-md shadow-gold/10"
+                onError={(e) => {
+                  (e.currentTarget as HTMLElement).style.display = "none";
+                }}
+              />
+            ) : (
+              <SystemLogo
+                className="w-11 h-11 object-cover rounded-lg flex-shrink-0 border border-gold/40 shadow-md shadow-gold/10"
+                alt="Logo Oficial Simulador Corretor de Elite 4.0"
+              />
+            )}
             {activeTenant?.logoUrl && (
               <img
                 src={activeTenant.logoUrl}
@@ -284,6 +312,8 @@ const Index = () => {
                 <>
                   Simulador <span className="text-gold-bright">{activeTenant.name}</span>
                 </>
+              ) : hasImobiliariaHeaderBranding(imobiliaria) && imobiliaria.nome.trim() ? (
+                imobiliaria.nome.trim()
               ) : isFull ? (
                 "Simulador Corretor de Elite 4.0"
               ) : (
@@ -292,8 +322,14 @@ const Index = () => {
                 </>
               )}
             </h1>
-            <p className={`text-[10px] tracking-[3px] uppercase ${isFull ? "text-gold/60" : "text-primary/60"}`}>
-              {activeTenant ? `Parceiro: ${activeTenant.slug}.simuladorcorretorelite.com.br` : isFull ? "Venda Segura" : "Venda Segura - DEMO"}
+            <p className={`text-[10px] tracking-[2px] uppercase truncate ${isFull ? "text-gold/75" : "text-primary/70"}`}>
+              {activeTenant
+                ? `Parceiro: ${activeTenant.slug}.simuladorcorretorelite.com.br`
+                : hasImobiliariaHeaderBranding(imobiliaria) && imobiliaria.nome.trim()
+                  ? buildImobiliariaHeaderSubtitle(imobiliaria)
+                  : isFull
+                    ? "Venda Segura"
+                    : "Venda Segura - DEMO"}
             </p>
           </div>
           {adminData.imgBroker && (
@@ -466,6 +502,7 @@ const Index = () => {
         onClose={() => {
           setAdminOpen(false);
           setActiveTenant(getActiveTenant());
+          setImobiliaria(getImobiliariaConfig());
         }}
         onDataUpdate={setAdminData}
         isVisitor={isVisitor}

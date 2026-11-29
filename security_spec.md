@@ -28,3 +28,16 @@
 10. **Cross-Tenant Business Record Injection**: Broker of Agency A tries to create a `/tenant_records` doc with `tenantId` of Agency B or `ownerUid != request.auth.uid`.
 11. **ID Poisoning / Size Overflow**: Document ID with invalid chars (`../admin`) or string field exceeding blueprint `maxLength`.
 12. **Client-Forged Timestamp / Immutable Field Tampering**: Attempt to modify `createdAt`, `createdBy`, `email`, or `id`, or set `updatedAt` != `request.time`.
+
+## 3. Real Estate Agency Registry (`/imobiliarias/{imobiliariaId}`) — Invariants & Attack Payloads
+### Invariants
+1. **Strict Schema & Bounds**: Every agency document stores `id`, `nome` (2..120), `email` (3..254), optional `endereco` (<=180), `contato` (<=60), `site` (<=140), `usarCoresPersonalizadas` (bool), valid hex colors `corPrimaria`/`corSecundaria` (`^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$`), optional compressed `logo` (<=120000 chars), `status` (`ativa` | `inativa`), immutable `ownerUid`, `createdBy`, `createdAt`, and server-enforced `updatedAt == request.time`.
+2. **PII & Multi-Tenant Isolation**: Only verified admins (`isAdmin()`), the owning creator (`ownerUid == request.auth.uid`), or the agency's verified email (`email == request.auth.token.email`) can read an agency document. `allow list` uses zero DB lookups (`isBootstrapAdmin()`, `ownerUid`, or `email`).
+3. **Anti-Impersonation & Non-Escalation**: Non-admin verified users may only create a record with `email == request.auth.token.email`, `ownerUid == request.auth.uid`, and `createdBy == request.auth.uid`, and on update cannot mutate `email`, `status`, `ownerUid`, `createdBy`, `createdAt`, or `id`.
+
+### Dirty Dozen Extensions for `/imobiliarias/{imobiliariaId}` (Must Return PERMISSION_DENIED)
+13. **Cross-Agency Branding Snooping**: User A attempts `get` or `list` on Agency B's `/imobiliarias/{id}` record.
+14. **Invalid Hex Color / Logo Overflow**: Create or update with `corPrimaria: "javascript:alert(1)"` or `logo` > 120000 characters.
+15. **Agency Status Self-Escalation**: Non-admin agency owner attempts `update` to flip `status` from `inativa` to `ativa` or hijack `ownerUid`/`email`.
+16. **Unverified Creation / Forged Timestamp**: Unverified account creates `/imobiliarias/{id}`, or client sends a forged `createdAt`/`updatedAt != request.time`.
+

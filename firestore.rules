@@ -28,6 +28,10 @@ service cloud.firestore {
       return code is string && code.size() >= 1 && code.size() <= 32 && code.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidHexColor(hex) {
+      return hex is string && hex.size() >= 4 && hex.size() <= 7 && hex.matches('^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$');
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -217,6 +221,34 @@ service cloud.firestore {
         && (!('clienteNome' in data) || (data.clienteNome is string && data.clienteNome.size() <= 120))
         && (!('clienteTelefone' in data) || (data.clienteTelefone is string && data.clienteTelefone.size() <= 30))
         && (!('resumo' in data) || (data.resumo is string && data.resumo.size() <= 1000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidImobiliaria(data) {
+      return data.keys().hasAll([
+          'id', 'nome', 'email', 'usarCoresPersonalizadas',
+          'corPrimaria', 'corSecundaria', 'status',
+          'ownerUid', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'nome', 'endereco', 'contato', 'email', 'site',
+          'usarCoresPersonalizadas', 'corPrimaria', 'corSecundaria',
+          'logo', 'status', 'ownerUid', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.nome is string && data.nome.size() >= 2 && data.nome.size() <= 120
+        && (!('endereco' in data) || (data.endereco is string && data.endereco.size() <= 180))
+        && (!('contato' in data) || (data.contato is string && data.contato.size() <= 60))
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && (!('site' in data) || (data.site is string && data.site.size() <= 140))
+        && data.usarCoresPersonalizadas is bool
+        && isValidHexColor(data.corPrimaria)
+        && isValidHexColor(data.corSecundaria)
+        && (!('logo' in data) || (data.logo is string && data.logo.size() <= 120000))
+        && data.status is string && data.status.size() <= 16 && data.status in ['ativa', 'inativa']
+        && isValidId(data.ownerUid)
+        && isValidId(data.createdBy)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -508,6 +540,69 @@ service cloud.firestore {
         isAdmin()
         || (isVerified() && resource.data.ownerUid == request.auth.uid && isActiveCorretorOwner(resource.data.corretorId, resource.data.tenantId))
         || isActiveAgencyOwner(resource.data.tenantId)
+      );
+    }
+
+    // === Collection: /imobiliarias/{imobiliariaId} (Registered Real Estate Agencies & Branding) ===
+    match /imobiliarias/{imobiliariaId} {
+      // Strict PII & Multi-Tenant Isolation: owner, verified agency email, or verified admin only
+      allow get: if isValidId(imobiliariaId) && (
+        (isVerified() && resource.data.ownerUid == request.auth.uid) ||
+        (isVerified() && resource.data.email == request.auth.token.email) ||
+        isAdmin()
+      );
+
+      // Pillar 8: Zero DB lookups inside allow list
+      allow list: if isBootstrapAdmin()
+        || (isVerified() && resource.data.ownerUid == request.auth.uid)
+        || (isVerified() && resource.data.email == request.auth.token.email);
+
+      allow create: if isVerified()
+        && isValidId(imobiliariaId)
+        && isValidImobiliaria(incoming())
+        && incoming().id == imobiliariaId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || incoming().email == request.auth.token.email
+        );
+
+      allow update: if isVerified()
+        && isValidId(imobiliariaId)
+        && isValidImobiliaria(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'nome', 'endereco', 'contato', 'email', 'site',
+              'usarCoresPersonalizadas', 'corPrimaria', 'corSecundaria',
+              'logo', 'status', 'updatedAt'
+            ])
+          )
+          ||
+          (
+            (existing().ownerUid == request.auth.uid || existing().email == request.auth.token.email)
+            && incoming().email == existing().email
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'nome', 'endereco', 'contato', 'site',
+              'usarCoresPersonalizadas', 'corPrimaria', 'corSecundaria',
+              'logo', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(imobiliariaId) && (
+        isAdmin()
+        || (isVerified() && resource.data.ownerUid == request.auth.uid)
       );
     }
   }

@@ -18,6 +18,7 @@ import MarketingSettings from "./pages/marketing/MarketingSettings";
 import MarketingResetPassword from "./pages/marketing/MarketingResetPassword";
 import RelatorioAuditoriaPage from "./pages/RelatorioAuditoriaPage";
 import { getActiveTenant, applyTenantTheme } from "@/lib/tenant";
+import { getImobiliariaConfig, applyImobiliariaTheme, hasImobiliariaCustomColors } from "@/lib/imobiliariaConfig";
 import FirebaseErrorBoundary from "@/components/FirebaseErrorBoundary";
 import { FirebaseProvider } from "@/contexts/FirebaseContext";
 import ProtectedRoute from "@/components/ProtectedRoute";
@@ -56,9 +57,18 @@ const ProtectedRelatorioAuditoriaPage = ProtectedRoute(RelatorioAuditoriaPage, {
 
 const App = () => {
   useEffect(() => {
-    // Detect active tenant subdomain or preview local storage and apply the custom styling instantly!
+    // Detect active tenant subdomain or preview local storage; otherwise apply custom agency theme only if configured
     const activeTenant = getActiveTenant();
-    applyTenantTheme(activeTenant);
+    if (activeTenant) {
+      applyTenantTheme(activeTenant);
+      return;
+    }
+    const imobCfg = getImobiliariaConfig();
+    if (hasImobiliariaCustomColors(imobCfg)) {
+      applyImobiliariaTheme(imobCfg);
+    } else {
+      applyTenantTheme(null);
+    }
   }, []);
 
   return (

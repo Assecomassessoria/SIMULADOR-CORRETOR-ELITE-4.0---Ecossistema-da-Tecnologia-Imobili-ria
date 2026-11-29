@@ -1,5 +1,29 @@
 import { useState, useEffect, useRef } from "react";
-import { Settings, X, Upload, Trash2, Eye, EyeOff, KeyRound, Users, MessageCircle, RefreshCw, Webhook, CheckCircle2, AlertCircle } from "lucide-react";
+import {
+  Settings,
+  X,
+  Upload,
+  Trash2,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Users,
+  MessageCircle,
+  RefreshCw,
+  Webhook,
+  CheckCircle2,
+  AlertCircle,
+  Building2,
+  Palette,
+  RotateCcw,
+  Database,
+  Plus,
+  Pencil,
+  Check,
+  Cloud,
+  LogIn,
+} from "lucide-react";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { getAdminData, saveAdminData, AdminData, validatePassword, formatCRECI, resetSystem, changeAdminPassword, getMcmvRules, saveMcmvRules, DEFAULT_MCMV_RULES, type McmvRule } from "@/lib/eliteUtils";
 import TabelaVendasManager from "./admin/TabelaVendasManager";
@@ -12,6 +36,34 @@ import {
   type CrmWebhooksConfig,
 } from "@/lib/crmWebhooks";
 import { getStoredTenants, saveCustomTenant, applyTenantTheme, type TenantConfig } from "@/lib/tenant";
+import {
+  getImobiliariaConfig,
+  saveImobiliariaConfig,
+  clearImobiliariaConfig,
+  hasImobiliariaData,
+  EMPTY_IMOBILIARIA_CONFIG,
+  DEFAULT_PRIMARY_HEX,
+  DEFAULT_SECONDARY_HEX,
+  isValidHexColor,
+  type ImobiliariaConfig,
+} from "@/lib/imobiliariaConfig";
+import { useFirebaseAuth } from "@/contexts/FirebaseContext";
+import {
+  subscribeImobiliariasFirebase,
+  saveImobiliariaFirebase,
+  deleteImobiliariaFirebase,
+  toImobiliariaConfig,
+  type ImobiliariaFirebaseRecord,
+  type ImobiliariaStatus,
+} from "@/lib/imobiliariasFirebase";
+
+const IMOBILIARIA_COLOR_PRESETS = [
+  { label: "Padrão Elite", primary: DEFAULT_PRIMARY_HEX, secondary: DEFAULT_SECONDARY_HEX },
+  { label: "Esmeralda", primary: "#064e3b", secondary: "#d97706" },
+  { label: "Azul Royal", primary: "#1e3a8a", secondary: "#38bdf8" },
+  { label: "Vinho", primary: "#7f1d1d", secondary: "#d4af37" },
+  { label: "Grafite", primary: "#18181b", secondary: "#f59e0b" },
+] as const;
 
 interface AdminPanelProps {
   isOpen: boolean;
@@ -23,11 +75,25 @@ interface AdminPanelProps {
 export default function AdminPanel({ isOpen, onClose, onDataUpdate, isVisitor = false }: AdminPanelProps) {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [adminPass, setAdminPass] = useState("");
+  const [loginError, setLoginError] = useState<string | null>(null);
   const [showAdminPass, setShowAdminPass] = useState(false);
   const [loading, setLoading] = useState(false);
+  const { user, isAuthReady, isGoogleMaster, signInWithGoogle } = useFirebaseAuth();
   const [data, setData] = useState<AdminData>(getAdminData());
+  const [imobCfg, setImobCfg] = useState<ImobiliariaConfig>(() => getImobiliariaConfig());
+  const [imobStatus, setImobStatus] = useState<ImobiliariaStatus>("ativa");
+  const [editingImobId, setEditingImobId] = useState<string | null>(null);
+  const [firebaseImobs, setFirebaseImobs] = useState<ImobiliariaFirebaseRecord[]>([]);
+  const [firebaseImobsLoading, setFirebaseImobsLoading] = useState(false);
+  const [firebaseImobsSaving, setFirebaseImobsSaving] = useState(false);
+  const [firebaseImobsError, setFirebaseImobsError] = useState<string | null>(null);
+  const [imobSearch, setImobSearch] = useState("");
+  const [confirmDeleteImobId, setConfirmDeleteImobId] = useState<string | null>(null);
+  const [connectingFirebase, setConnectingFirebase] = useState(false);
+  const [showImobConfig, setShowImobConfig] = useState(true);
   const empInputRef = useRef<HTMLInputElement>(null);
   const brokerInputRef = useRef<HTMLInputElement>(null);
+  const imobLogoInputRef = useRef<HTMLInputElement>(null);
 
   // Change admin password state
   const [showChangePwd, setShowChangePwd] = useState(false);
@@ -133,27 +199,222 @@ export default function AdminPanel({ isOpen, onClose, onDataUpdate, isVisitor = 
   useEffect(() => {
     if (isOpen) {
       setData(getAdminData());
+      setImobCfg(getImobiliariaConfig());
+      setImobStatus("ativa");
+      setEditingImobId(null);
+      setConfirmDeleteImobId(null);
+      setFirebaseImobsError(null);
       setMcmvRules(getMcmvRules());
       setTenants(getStoredTenants());
       setAdminPass("");
+      setLoginError(null);
       setShowAdminPass(false);
       // Visitors skip password, go directly to read-only view
       setIsLoggedIn(isVisitor ? true : false);
     }
   }, [isOpen, isVisitor]);
 
+  useEffect(() => {
+    if (!isOpen || !isLoggedIn || isVisitor || !isAuthReady || !user?.emailVerified) {
+      setFirebaseImobs([]);
+      setFirebaseImobsLoading(false);
+      return;
+    }
+
+    setFirebaseImobsLoading(true);
+    setFirebaseImobsError(null);
+    const unsubscribe = subscribeImobiliariasFirebase(
+      user,
+      (records) => {
+        setFirebaseImobs(records);
+        setFirebaseImobsLoading(false);
+      },
+      (err) => {
+        setFirebaseImobsLoading(false);
+        setFirebaseImobsError(
+          err.message.includes("Missing or insufficient permissions")
+            ? "Sem permissão para listar imobiliárias com esta conta."
+            : "Não foi possível carregar o cadastro de imobiliárias do Firebase.",
+        );
+      },
+    );
+
+    return () => unsubscribe();
+  }, [isOpen, isLoggedIn, isVisitor, isAuthReady, user]);
+
   const handleAdminLogin = async () => {
+    const trimmedPass = adminPass.trim();
+    if (!trimmedPass) {
+      setLoginError("Informe a senha administrativa para acessar o painel.");
+      return;
+    }
+    setLoginError(null);
     setLoading(true);
     try {
-      const result = await validatePassword(adminPass, "admin");
+      const result = await validatePassword(trimmedPass, "admin");
       if (result.valid) {
         setIsLoggedIn(true);
+        setLoginError(null);
+        toast.success("Acesso administrativo liberado.");
       } else {
-        alert("Senha administrativa incorreta!");
+        setLoginError("Senha administrativa incorreta.");
+        toast.error("Senha administrativa incorreta.");
       }
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleImobLogoUpload = (file: File) => {
+    if (!file.type.startsWith("image/")) {
+      toast.error("Selecione um arquivo de imagem válido (PNG, JPG, WebP ou SVG).");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Logo muito grande. Tamanho máximo permitido: 5MB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const base64 = e.target?.result as string;
+      if (base64) {
+        setImobCfg((prev) => ({ ...prev, logo: base64 }));
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleConnectFirebase = async () => {
+    setConnectingFirebase(true);
+    setFirebaseImobsError(null);
+    try {
+      const outcome = await signInWithGoogle();
+      if (outcome.authorization.authorized) {
+        toast.success("Conectado ao Firebase! Banco de imobiliárias liberado.");
+      } else {
+        toast.error(outcome.authorization.message || "Conta sem autorização para o banco Firebase.");
+      }
+    } catch {
+      toast.error("Não foi possível conectar com o Google.");
+    } finally {
+      setConnectingFirebase(false);
+    }
+  };
+
+  const handleSaveImobiliaria = async (options?: { applyLocally?: boolean; syncFirebase?: boolean }) => {
+    const applyLocally = options?.applyLocally ?? true;
+    const syncFirebase = options?.syncFirebase ?? Boolean(user?.emailVerified);
+
+    if (
+      imobCfg.usarCoresPersonalizadas &&
+      (!isValidHexColor(imobCfg.corPrimaria) || !isValidHexColor(imobCfg.corSecundaria))
+    ) {
+      toast.error("Informe cores em formato hexadecimal válido (ex: #08142b).");
+      return;
+    }
+
+    if (syncFirebase) {
+      if (!user?.emailVerified) {
+        toast.error("Conecte sua conta Google verificada para salvar no Firebase.");
+        return;
+      }
+      setFirebaseImobsSaving(true);
+      setFirebaseImobsError(null);
+      try {
+        const saved = await saveImobiliariaFirebase(
+          {
+            nome: imobCfg.nome,
+            endereco: imobCfg.endereco,
+            contato: imobCfg.contato,
+            email: imobCfg.email,
+            site: imobCfg.site,
+            usarCoresPersonalizadas: imobCfg.usarCoresPersonalizadas,
+            corPrimaria: imobCfg.corPrimaria,
+            corSecundaria: imobCfg.corSecundaria,
+            logo: imobCfg.logo,
+            status: imobStatus,
+          },
+          user,
+          { existingId: editingImobId, isAdminCaller: isGoogleMaster },
+        );
+        setEditingImobId(saved.id);
+
+        if (applyLocally) {
+          saveImobiliariaConfig(toImobiliariaConfig(saved));
+          toast.success("Imobiliária salva no Firebase e aplicada ao painel!");
+        } else {
+          toast.success("Imobiliária cadastrada no banco de dados Firebase!");
+        }
+      } catch (err) {
+        const raw = err instanceof Error ? err.message : "Erro ao salvar imobiliária no Firebase.";
+        const friendly = raw.includes("Missing or insufficient permissions")
+          ? "Sem permissão no Firebase para cadastrar este e-mail. Use uma conta Master/Admin ou o mesmo e-mail da sua conta."
+          : raw;
+        setFirebaseImobsError(friendly);
+        toast.error(friendly);
+      } finally {
+        setFirebaseImobsSaving(false);
+      }
+      return;
+    }
+
+    if (applyLocally) {
+      const ok = saveImobiliariaConfig(imobCfg);
+      if (ok) {
+        toast.success("Configuração da Imobiliária salva localmente e aplicada ao painel!");
+      } else {
+        toast.error("Não foi possível salvar. Tente reduzir o tamanho da logo.");
+      }
+    }
+  };
+
+  const handleEditFirebaseImob = (record: ImobiliariaFirebaseRecord) => {
+    setImobCfg(toImobiliariaConfig(record));
+    setImobStatus(record.status);
+    setEditingImobId(record.id);
+    setConfirmDeleteImobId(null);
+    toast.info(`Editando imobiliária "${record.nome}".`);
+  };
+
+  const handleApplyFirebaseImob = (record: ImobiliariaFirebaseRecord) => {
+    const cfg = toImobiliariaConfig(record);
+    setImobCfg(cfg);
+    setImobStatus(record.status);
+    setEditingImobId(record.id);
+    const ok = saveImobiliariaConfig(cfg);
+    if (ok) {
+      toast.success(`Marca "${record.nome}" aplicada ao painel!`);
+    } else {
+      toast.error("Não foi possível aplicar esta configuração localmente.");
+    }
+  };
+
+  const handleDeleteFirebaseImob = async (record: ImobiliariaFirebaseRecord) => {
+    try {
+      await deleteImobiliariaFirebase(record.id);
+      if (editingImobId === record.id) {
+        setEditingImobId(null);
+      }
+      setConfirmDeleteImobId(null);
+      toast.success(`Imobiliária "${record.nome}" removida do Firebase.`);
+    } catch {
+      toast.error("Não foi possível excluir a imobiliária do Firebase.");
+    }
+  };
+
+  const handleNewImobiliariaForm = () => {
+    setImobCfg({ ...EMPTY_IMOBILIARIA_CONFIG });
+    setImobStatus("ativa");
+    setEditingImobId(null);
+    setConfirmDeleteImobId(null);
+  };
+
+  const handleResetImobiliaria = () => {
+    clearImobiliariaConfig();
+    setImobCfg({ ...EMPTY_IMOBILIARIA_CONFIG });
+    setImobStatus("ativa");
+    setEditingImobId(null);
+    toast.info("Personalização removida. Padrão original do Simulador restaurado.");
   };
 
   const updateField = (key: keyof AdminData, value: string) => {
@@ -244,35 +505,54 @@ export default function AdminPanel({ isOpen, onClose, onDataUpdate, isVisitor = 
 
         {!isLoggedIn ? (
           /* Admin Login */
-          <div className="p-6 space-y-4 text-center">
-            <p className="text-muted-foreground text-sm">Acesso Protegido</p>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleAdminLogin();
+            }}
+            className="p-6 space-y-4 text-center"
+          >
+            <p className="text-muted-foreground text-sm font-semibold">Acesso Protegido</p>
             <div className="relative">
               <input
                 type={showAdminPass ? "text" : "password"}
                 value={adminPass}
-                onChange={(e) => setAdminPass(e.target.value)}
+                onChange={(e) => {
+                  setAdminPass(e.target.value);
+                  if (loginError) setLoginError(null);
+                }}
                 placeholder="Senha Admin"
+                autoComplete="current-password"
                 maxLength={50}
-                onKeyDown={(e) => e.key === "Enter" && handleAdminLogin()}
-                className="w-full px-4 py-3 pr-10 border border-border rounded-lg text-center focus:outline-none focus:ring-2 focus:ring-gold"
+                className="w-full px-4 py-3 pr-10 border border-border rounded-lg text-center focus:outline-none focus:ring-2 focus:ring-gold bg-background text-foreground"
               />
               <button
                 type="button"
                 onClick={() => setShowAdminPass(!showAdminPass)}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors"
                 tabIndex={-1}
+                aria-label={showAdminPass ? "Ocultar senha" : "Mostrar senha"}
               >
                 {showAdminPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
+            {loginError && (
+              <div
+                role="alert"
+                className="flex items-center justify-center gap-1.5 text-xs font-semibold text-destructive bg-destructive/10 border border-destructive/30 rounded-lg px-3 py-2"
+              >
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>{loginError}</span>
+              </div>
+            )}
             <button
-              onClick={handleAdminLogin}
+              type="submit"
               disabled={loading}
               className="w-full py-3 rounded-lg bg-primary text-gold font-bold uppercase hover:opacity-90 transition-opacity disabled:opacity-50"
             >
               {loading ? "Verificando..." : "Acessar Painel"}
             </button>
-          </div>
+          </form>
         ) : (
           /* Admin Panel */
           <div
@@ -319,6 +599,550 @@ export default function AdminPanel({ isOpen, onClose, onDataUpdate, isVisitor = 
                 )}
               </div>
             )}
+
+            {/* Configuração da Imobiliária (Personalização) */}
+            <div className="border-2 border-gold/50 rounded-lg p-4 space-y-3 bg-primary/[0.02]">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-xs font-bold text-primary uppercase flex items-center gap-2">
+                  <Building2 className="w-4 h-4 text-gold shrink-0" />
+                  Configuração da Imobiliária (Personalização)
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowImobConfig((v) => !v)}
+                  className="text-[10px] text-primary underline hover:text-gold shrink-0"
+                >
+                  {showImobConfig ? "Fechar" : "Abrir"}
+                </button>
+              </div>
+
+              {showImobConfig && (
+                <div className="space-y-3 pt-1">
+                  <p className="text-[11px] text-muted-foreground leading-relaxed">
+                    Opcional: preencha somente se desejar personalizar o simulador com a marca da sua imobiliária.
+                    Enquanto estiver em branco, o sistema mantém integralmente o visual e o nome padrão{" "}
+                    <strong>Simulador Corretor de Elite 4.0 — Venda Segura</strong>.
+                  </p>
+
+                  <AdminInput
+                    label="Nome da Imobiliária"
+                    value={imobCfg.nome}
+                    onChange={(v) => !isVisitor && setImobCfg((prev) => ({ ...prev, nome: v }))}
+                    placeholder="Ex: Prime Imóveis & Consultoria"
+                  />
+
+                  <AdminInput
+                    label="Endereço"
+                    value={imobCfg.endereco}
+                    onChange={(v) => !isVisitor && setImobCfg((prev) => ({ ...prev, endereco: v }))}
+                    placeholder="Ex: Av. Paulista, 1000 - São Paulo/SP"
+                  />
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <AdminInput
+                      label="Contato"
+                      value={imobCfg.contato}
+                      onChange={(v) => !isVisitor && setImobCfg((prev) => ({ ...prev, contato: v }))}
+                      placeholder="(11) 99999-9999"
+                    />
+                    <AdminInput
+                      label="Email"
+                      value={imobCfg.email}
+                      onChange={(v) => !isVisitor && setImobCfg((prev) => ({ ...prev, email: v }))}
+                      placeholder="contato@imobiliaria.com.br"
+                    />
+                  </div>
+
+                  <AdminInput
+                    label="Site"
+                    value={imobCfg.site}
+                    onChange={(v) => !isVisitor && setImobCfg((prev) => ({ ...prev, site: v }))}
+                    placeholder="https://www.suaimobiliaria.com.br"
+                  />
+
+                  {/* Ajuste de Cores */}
+                  <div className="rounded-lg border border-border bg-background/60 p-3 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="flex items-center gap-2 text-xs font-bold text-primary cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={imobCfg.usarCoresPersonalizadas}
+                          onChange={(e) =>
+                            !isVisitor &&
+                            setImobCfg((prev) => ({
+                              ...prev,
+                              usarCoresPersonalizadas: e.target.checked,
+                            }))
+                          }
+                          className="accent-gold w-4 h-4"
+                        />
+                        <Palette className="w-3.5 h-3.5 text-gold" />
+                        Ajuste de Cores da Imobiliária
+                      </label>
+                      <span className="text-[10px] font-semibold text-muted-foreground">
+                        {imobCfg.usarCoresPersonalizadas ? "Personalizado" : "Padrão Elite"}
+                      </span>
+                    </div>
+
+                    {imobCfg.usarCoresPersonalizadas && (
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-[10px] font-bold text-primary uppercase mb-1">
+                              Cor Primária (Cabeçalho e Menu)
+                            </label>
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="color"
+                                aria-label="Selecionar cor primária da imobiliária"
+                                value={isValidHexColor(imobCfg.corPrimaria) ? imobCfg.corPrimaria : DEFAULT_PRIMARY_HEX}
+                                onChange={(e) =>
+                                  setImobCfg((prev) => ({ ...prev, corPrimaria: e.target.value }))
+                                }
+                                className="w-9 h-9 rounded border border-border cursor-pointer bg-transparent p-0.5 shrink-0"
+                              />
+                              <input
+                                type="text"
+                                aria-label="Código hexadecimal da cor primária"
+                                maxLength={7}
+                                value={imobCfg.corPrimaria}
+                                onChange={(e) =>
+                                  setImobCfg((prev) => ({ ...prev, corPrimaria: e.target.value }))
+                                }
+                                placeholder="#08142b"
+                                className="w-full px-2.5 py-2 border border-border rounded text-xs font-mono bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-gold"
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-[10px] font-bold text-primary uppercase mb-1">
+                              Cor Secundária (Destaques e Botões)
+                            </label>
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="color"
+                                aria-label="Selecionar cor secundária da imobiliária"
+                                value={isValidHexColor(imobCfg.corSecundaria) ? imobCfg.corSecundaria : DEFAULT_SECONDARY_HEX}
+                                onChange={(e) =>
+                                  setImobCfg((prev) => ({ ...prev, corSecundaria: e.target.value }))
+                                }
+                                className="w-9 h-9 rounded border border-border cursor-pointer bg-transparent p-0.5 shrink-0"
+                              />
+                              <input
+                                type="text"
+                                aria-label="Código hexadecimal da cor secundária"
+                                maxLength={7}
+                                value={imobCfg.corSecundaria}
+                                onChange={(e) =>
+                                  setImobCfg((prev) => ({ ...prev, corSecundaria: e.target.value }))
+                                }
+                                placeholder="#c8a146"
+                                className="w-full px-2.5 py-2 border border-border rounded text-xs font-mono bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-gold"
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Quick color presets */}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[10px] font-semibold text-muted-foreground mr-1">
+                            Sugestões:
+                          </span>
+                          {IMOBILIARIA_COLOR_PRESETS.map((preset) => (
+                            <button
+                              key={preset.label}
+                              type="button"
+                              onClick={() =>
+                                setImobCfg((prev) => ({
+                                  ...prev,
+                                  corPrimaria: preset.primary,
+                                  corSecundaria: preset.secondary,
+                                }))
+                              }
+                              className="flex items-center gap-1.5 px-2 py-1 rounded border border-border bg-card hover:border-gold text-[10px] font-semibold text-foreground transition-colors"
+                            >
+                              <span
+                                className="w-3 h-3 rounded-sm border border-black/15"
+                                style={{ backgroundColor: preset.primary }}
+                              />
+                              <span
+                                className="w-3 h-3 rounded-sm border border-black/15"
+                                style={{ backgroundColor: preset.secondary }}
+                              />
+                              {preset.label}
+                            </button>
+                          ))}
+                        </div>
+
+                        {/* Live Header Preview */}
+                        <div
+                          className="rounded-lg px-3 py-2.5 flex items-center gap-2.5 border-b-2"
+                          style={{
+                            backgroundColor: isValidHexColor(imobCfg.corPrimaria)
+                              ? imobCfg.corPrimaria
+                              : DEFAULT_PRIMARY_HEX,
+                            borderBottomColor: isValidHexColor(imobCfg.corSecundaria)
+                              ? imobCfg.corSecundaria
+                              : DEFAULT_SECONDARY_HEX,
+                          }}
+                        >
+                          {imobCfg.logo && (
+                            <img
+                              src={imobCfg.logo}
+                              alt="Prévia da logo"
+                              className="h-8 max-w-[90px] object-contain rounded bg-white/95 p-0.5 shrink-0"
+                            />
+                          )}
+                          <div className="min-w-0">
+                            <div
+                              className="text-xs font-bold uppercase truncate"
+                              style={{
+                                color: isValidHexColor(imobCfg.corSecundaria)
+                                  ? imobCfg.corSecundaria
+                                  : DEFAULT_SECONDARY_HEX,
+                              }}
+                            >
+                              {imobCfg.nome.trim() || "Simulador Corretor de Elite 4.0"}
+                            </div>
+                            <div className="text-[9px] text-white/80 uppercase tracking-wider truncate">
+                              {imobCfg.contato.trim() || imobCfg.site.trim() || "Prévia do topo do painel"}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Logo da Imobiliária */}
+                  {!isVisitor && (
+                    <div className="space-y-2">
+                      <label className="block text-[10px] font-bold text-primary uppercase">
+                        Logo da Imobiliária (exibida no topo do painel no lugar de Simulador Corretor de Elite 4.0 / Venda Segura)
+                      </label>
+                      <div
+                        className="border-2 border-dashed border-gold/40 rounded-lg p-3.5 text-center cursor-pointer hover:bg-gold/5 transition-colors"
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          const file = e.dataTransfer.files[0];
+                          if (file) handleImobLogoUpload(file);
+                        }}
+                        onClick={() => imobLogoInputRef.current?.click()}
+                      >
+                        <Upload className="w-5 h-5 mx-auto text-gold/60 mb-1" />
+                        <p className="text-xs text-muted-foreground">
+                          Clique ou arraste a logo da imobiliária (PNG, JPG, WebP ou SVG)
+                        </p>
+                        <input
+                          ref={imobLogoInputRef}
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) handleImobLogoUpload(file);
+                            e.target.value = "";
+                          }}
+                        />
+                      </div>
+
+                      {imobCfg.logo && (
+                        <div className="flex items-center gap-3 p-2 rounded-lg border border-border bg-card">
+                          <img
+                            src={imobCfg.logo}
+                            alt="Logo da Imobiliária"
+                            className="h-12 max-w-[140px] object-contain rounded bg-white p-1 border border-border"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setImobCfg((prev) => ({ ...prev, logo: null }))}
+                            className="ml-auto px-2.5 py-1.5 rounded text-xs font-semibold text-destructive hover:bg-destructive/10 flex items-center gap-1 transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            Remover Logo
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {!isVisitor && (
+                    <div className="space-y-3 pt-1">
+                      {editingImobId && (
+                        <div className="flex items-center justify-between gap-2 rounded-lg border border-gold/40 bg-gold/10 px-3 py-2 text-[11px]">
+                          <span className="font-semibold text-primary">
+                            Editando cadastro no Firebase: <strong>{imobCfg.nome || editingImobId}</strong>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={handleNewImobiliariaForm}
+                            className="inline-flex items-center gap-1 text-[10px] font-bold text-primary underline hover:text-gold shrink-0"
+                          >
+                            <Plus className="w-3 h-3" />
+                            Novo Cadastro
+                          </button>
+                        </div>
+                      )}
+
+                      {user?.emailVerified && isGoogleMaster && (
+                        <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-background/60 px-3 py-2">
+                          <span className="text-[10px] font-bold uppercase text-primary">
+                            Status do Cadastro (Firebase)
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            {(["ativa", "inativa"] as const).map((st) => (
+                              <button
+                                key={st}
+                                type="button"
+                                onClick={() => setImobStatus(st)}
+                                className={`px-2.5 py-1 rounded text-[10px] font-bold uppercase transition-colors ${
+                                  imobStatus === st
+                                    ? st === "ativa"
+                                      ? "bg-emerald-600 text-white"
+                                      : "bg-destructive text-white"
+                                    : "bg-card border border-border text-muted-foreground hover:text-primary"
+                                }`}
+                              >
+                                {st}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap gap-2">
+                        {user?.emailVerified ? (
+                          <>
+                            <button
+                              type="button"
+                              disabled={firebaseImobsSaving}
+                              onClick={() => void handleSaveImobiliaria({ applyLocally: true, syncFirebase: true })}
+                              className="flex-1 min-h-[38px] px-4 py-2 rounded-lg bg-primary text-gold font-bold text-xs uppercase hover:opacity-90 transition-opacity disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
+                            >
+                              <Cloud className="w-3.5 h-3.5" />
+                              {firebaseImobsSaving
+                                ? "Salvando no Firebase..."
+                                : editingImobId
+                                  ? "Atualizar no Firebase & Aplicar"
+                                  : "Salvar no Firebase & Aplicar"}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={firebaseImobsSaving}
+                              onClick={() => void handleSaveImobiliaria({ applyLocally: false, syncFirebase: true })}
+                              className="min-h-[38px] px-3 py-2 rounded-lg border border-primary/40 bg-card text-primary hover:bg-primary/5 text-xs font-bold uppercase transition-colors disabled:opacity-50 inline-flex items-center gap-1.5"
+                              title="Cadastra ou atualiza a imobiliária no banco de dados Firebase sem alterar o visual atual deste dispositivo"
+                            >
+                              <Database className="w-3.5 h-3.5 text-gold" />
+                              Apenas Cadastrar
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => void handleSaveImobiliaria({ applyLocally: true, syncFirebase: false })}
+                            className="flex-1 min-h-[38px] px-4 py-2 rounded-lg bg-primary text-gold font-bold text-xs uppercase hover:opacity-90 transition-opacity"
+                          >
+                            Salvar Configuração Local
+                          </button>
+                        )}
+                        {hasImobiliariaData(imobCfg) && (
+                          <button
+                            type="button"
+                            onClick={handleResetImobiliaria}
+                            className="min-h-[38px] px-3 py-2 rounded-lg border border-border bg-card text-muted-foreground hover:text-destructive hover:border-destructive/40 text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            Restaurar Padrão
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Banco de Dados Firebase — Imobiliárias Cadastradas */}
+                      <div className="rounded-lg border border-gold/40 bg-card p-3 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 text-xs font-bold text-primary uppercase">
+                            <Database className="w-3.5 h-3.5 text-gold shrink-0" />
+                            <span>Banco de Dados Firebase — Imobiliárias</span>
+                          </div>
+                          {user?.emailVerified && (
+                            <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-500/10 border border-emerald-500/30 rounded px-2 py-0.5">
+                              {firebaseImobs.length} {firebaseImobs.length === 1 ? "cadastro" : "cadastros"}
+                            </span>
+                          )}
+                        </div>
+
+                        {!user?.emailVerified ? (
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-md bg-muted/60 p-2.5">
+                            <p className="text-[11px] text-muted-foreground">
+                              Conecte sua conta Google verificada para salvar, listar e gerenciar o cadastro de
+                              imobiliárias na nuvem (Firebase Firestore).
+                            </p>
+                            <button
+                              type="button"
+                              disabled={connectingFirebase}
+                              onClick={() => void handleConnectFirebase()}
+                              className="px-3 py-2 rounded-lg bg-primary text-gold font-bold text-[11px] uppercase hover:opacity-90 transition-opacity disabled:opacity-50 inline-flex items-center justify-center gap-1.5 shrink-0"
+                            >
+                              <LogIn className="w-3.5 h-3.5" />
+                              {connectingFirebase ? "Conectando..." : "Conectar Google"}
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            {firebaseImobsError && (
+                              <div className="flex items-center gap-1.5 text-[11px] text-destructive bg-destructive/10 border border-destructive/30 rounded px-2.5 py-1.5">
+                                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                                <span>{firebaseImobsError}</span>
+                              </div>
+                            )}
+
+                            {firebaseImobs.length >= 4 && (
+                              <input
+                                type="text"
+                                value={imobSearch}
+                                onChange={(e) => setImobSearch(e.target.value)}
+                                placeholder="Filtrar imobiliárias por nome ou e-mail..."
+                                className="w-full px-2.5 py-1.5 border border-border rounded text-xs bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-gold"
+                              />
+                            )}
+
+                            {firebaseImobsLoading ? (
+                              <p className="text-[11px] text-muted-foreground py-2 text-center">
+                                Carregando imobiliárias do Firebase...
+                              </p>
+                            ) : firebaseImobs.length === 0 ? (
+                              <p className="text-[11px] text-muted-foreground py-2 text-center">
+                                Nenhuma imobiliária cadastrada no Firebase ainda. Preencha os dados acima e clique em{" "}
+                                <strong>Salvar no Firebase</strong>.
+                              </p>
+                            ) : (
+                              <div className="space-y-2 max-h-56 overflow-y-auto pr-0.5">
+                                {firebaseImobs
+                                  .filter((item) => {
+                                    const term = imobSearch.trim().toLowerCase();
+                                    if (!term) return true;
+                                    return (
+                                      item.nome.toLowerCase().includes(term) ||
+                                      item.email.toLowerCase().includes(term) ||
+                                      (item.contato || "").toLowerCase().includes(term)
+                                    );
+                                  })
+                                  .map((item) => {
+                                    const isEditing = editingImobId === item.id;
+                                    const isConfirmingDelete = confirmDeleteImobId === item.id;
+                                    return (
+                                      <div
+                                        key={item.id}
+                                        className={`rounded-lg border p-2.5 flex flex-col gap-2 transition-colors ${
+                                          isEditing
+                                            ? "border-gold bg-gold/5"
+                                            : "border-border bg-background/60"
+                                        }`}
+                                      >
+                                        <div className="flex items-center gap-2.5 min-w-0">
+                                          {item.logo ? (
+                                            <img
+                                              src={item.logo}
+                                              alt={item.nome}
+                                              className="w-9 h-9 rounded object-contain bg-white border border-border p-0.5 shrink-0"
+                                            />
+                                          ) : (
+                                            <div
+                                              className="w-9 h-9 rounded flex items-center justify-center shrink-0 border border-border"
+                                              style={{
+                                                backgroundColor: item.usarCoresPersonalizadas
+                                                  ? item.corPrimaria
+                                                  : DEFAULT_PRIMARY_HEX,
+                                                color: item.usarCoresPersonalizadas
+                                                  ? item.corSecundaria
+                                                  : DEFAULT_SECONDARY_HEX,
+                                              }}
+                                            >
+                                              <Building2 className="w-4 h-4" />
+                                            </div>
+                                          )}
+                                          <div className="min-w-0 flex-1">
+                                            <div className="flex items-center gap-1.5">
+                                              <span className="text-xs font-bold text-primary truncate">
+                                                {item.nome}
+                                              </span>
+                                              <span
+                                                className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded ${
+                                                  item.status === "ativa"
+                                                    ? "bg-emerald-500/15 text-emerald-700"
+                                                    : "bg-muted text-muted-foreground"
+                                                }`}
+                                              >
+                                                {item.status}
+                                              </span>
+                                            </div>
+                                            <p className="text-[10px] text-muted-foreground truncate">
+                                              {item.email}
+                                              {item.contato ? ` · ${item.contato}` : ""}
+                                            </p>
+                                          </div>
+                                        </div>
+
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                          <button
+                                            type="button"
+                                            onClick={() => handleApplyFirebaseImob(item)}
+                                            className="px-2.5 py-1 rounded bg-primary text-gold text-[10px] font-bold uppercase hover:opacity-90 inline-flex items-center gap-1"
+                                          >
+                                            <Check className="w-3 h-3" />
+                                            Aplicar no Painel
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => handleEditFirebaseImob(item)}
+                                            className="px-2.5 py-1 rounded border border-border bg-card text-primary hover:border-gold text-[10px] font-semibold inline-flex items-center gap-1"
+                                          >
+                                            <Pencil className="w-3 h-3" />
+                                            Editar
+                                          </button>
+                                          {isConfirmingDelete ? (
+                                            <div className="ml-auto flex items-center gap-1">
+                                              <button
+                                                type="button"
+                                                onClick={() => void handleDeleteFirebaseImob(item)}
+                                                className="px-2 py-1 rounded bg-destructive text-white text-[10px] font-bold"
+                                              >
+                                                Confirmar Exclusão
+                                              </button>
+                                              <button
+                                                type="button"
+                                                onClick={() => setConfirmDeleteImobId(null)}
+                                                className="px-2 py-1 rounded border border-border text-[10px] text-muted-foreground"
+                                              >
+                                                Cancelar
+                                              </button>
+                                            </div>
+                                          ) : (
+                                            <button
+                                              type="button"
+                                              onClick={() => setConfirmDeleteImobId(item.id)}
+                                              className="ml-auto px-2 py-1 rounded text-[10px] font-semibold text-destructive hover:bg-destructive/10 inline-flex items-center gap-1"
+                                            >
+                                              <Trash2 className="w-3 h-3" />
+                                              Excluir
+                                            </button>
+                                          )}
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                              </div>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
 
             <h3 className="text-xs font-bold text-primary uppercase border-b border-gold/30 pb-2">
               Dados do Corretor & Empreendimento

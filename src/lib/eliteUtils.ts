@@ -77,6 +77,9 @@ export function calcularDesconto(valorNormal: number, valorVenda: number): numbe
 
 export const MASTER_EMAIL = 'lourenco.consultorimob@gmail.com';
 export const MASTER_PASSWORD = '47231970';
+export const DEFAULT_ADMIN_PASSWORD = 'ADMIN123';
+const LOCAL_ADMIN_PWD_HASH_KEY = 'elite_local_admin_pwd_hash';
+
 export const ADMIN_EMAILS = [
   'lourenco.consultorimob@gmail.com',
   'simuladorcorretorelite4.0@gmail.com',
@@ -91,6 +94,29 @@ export function isAdminEmail(email?: string | null): boolean {
   if (!email) return false;
   const clean = email.trim().toLowerCase();
   return (ADMIN_EMAILS as readonly string[]).includes(clean);
+}
+
+async function hashLocalAdminPassword(password: string): Promise<string> {
+  const data = new TextEncoder().encode(`elite-admin|${password}`);
+  const hash = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(hash))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+async function verifyLocalAdminPassword(password: string): Promise<boolean> {
+  const trimmed = password.trim();
+  if (!trimmed) return false;
+  if (trimmed === MASTER_PASSWORD) return true;
+
+  const customHash =
+    typeof window !== 'undefined' ? localStorage.getItem(LOCAL_ADMIN_PWD_HASH_KEY) : null;
+  if (customHash) {
+    const incomingHash = await hashLocalAdminPassword(trimmed);
+    return incomingHash === customHash;
+  }
+
+  return trimmed.toUpperCase() === DEFAULT_ADMIN_PASSWORD;
 }
 
 // === SERVER-SIDE PASSWORD VALIDATION ===
@@ -113,19 +139,28 @@ export async function validatePassword(
     | 'general_access',
   email?: string,
 ): Promise<{ valid: boolean; accessLevel: string; diasRestantes?: number }> {
+  const trimmed = password.trim();
+
   // MASTER PASSWORD - Immediate local validation for all actions
-  if (password === MASTER_PASSWORD) {
+  if (trimmed === MASTER_PASSWORD) {
     return { valid: true, accessLevel: 'admin', diasRestantes: 365 };
   }
 
+  // ADMIN PANEL PASSWORD (ADMIN123 or locally updated admin password)
+  if (action === 'admin' || action === 'remove_photo') {
+    if (await verifyLocalAdminPassword(trimmed)) {
+      return { valid: true, accessLevel: 'admin', diasRestantes: 365 };
+    }
+  }
+
   // LUIZA ELITE EXCLUSIVE PASSWORD
-  if (password === "472370" && action === 'luiza_elite') {
+  if (trimmed === "472370" && action === 'luiza_elite') {
     return { valid: true, accessLevel: 'admin', diasRestantes: 365 };
   }
 
   try {
     const { supabase } = await import('@/integrations/supabase/client');
-    const body: Record<string, string> = { password, action };
+    const body: Record<string, string> = { password: trimmed, action };
     if (email) body.email = email;
     const { data, error } = await supabase.functions.invoke('validate-password', {
       body,
@@ -142,20 +177,55 @@ export async function validatePassword(
   }
 }
 
-// Change administrative password (stored server-side as dynamic admin password)
+// Change administrative password (stored server-side + local fallback)
 export async function changeAdminPassword(
   current_password: string,
   new_password: string,
 ): Promise<{ valid: boolean; error?: string }> {
+  const trimmedCurrent = current_password.trim();
+  const trimmedNew = new_password.trim();
+
+  if (trimmedNew.length < 6) {
+    return { valid: false, error: 'A nova senha deve ter pelo menos 6 caracteres.' };
+  }
+
+  const localValid = await verifyLocalAdminPassword(trimmedCurrent);
   try {
     const { supabase } = await import('@/integrations/supabase/client');
     const { data, error } = await supabase.functions.invoke('validate-password', {
-      body: { action: 'change_admin_password', current_password, new_password, password: current_password },
+      body: {
+        action: 'change_admin_password',
+        current_password: trimmedCurrent,
+        new_password: trimmedNew,
+        password: trimmedCurrent,
+      },
     });
+    if (!error && data?.valid) {
+      if (typeof window !== 'undefined') {
+        const newHash = await hashLocalAdminPassword(trimmedNew);
+        localStorage.setItem(LOCAL_ADMIN_PWD_HASH_KEY, newHash);
+      }
+      return data;
+    }
+    if (localValid) {
+      if (typeof window !== 'undefined') {
+        const newHash = await hashLocalAdminPassword(trimmedNew);
+        localStorage.setItem(LOCAL_ADMIN_PWD_HASH_KEY, newHash);
+      }
+      return { valid: true };
+    }
     if (error) return { valid: false, error: error.message };
-    return data || { valid: false, error: 'Sem resposta do servidor' };
-  } catch (err: any) {
-    return { valid: false, error: err?.message || 'Erro' };
+    return data || { valid: false, error: 'Senha atual incorreta.' };
+  } catch (err: unknown) {
+    if (localValid) {
+      if (typeof window !== 'undefined') {
+        const newHash = await hashLocalAdminPassword(trimmedNew);
+        localStorage.setItem(LOCAL_ADMIN_PWD_HASH_KEY, newHash);
+      }
+      return { valid: true };
+    }
+    const message = err instanceof Error ? err.message : 'Erro ao alterar senha.';
+    return { valid: false, error: message };
   }
 }
 

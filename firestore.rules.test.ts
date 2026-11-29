@@ -81,8 +81,26 @@ describe("Firestore Security Rules — Multi-Tenant & Hybrid Auth Verification",
     expect(rules).toContain("match /corretor_elite/{recordId}");
     expect(rules).toContain("match /administrativo/{recordId}");
     expect(rules).toContain("match /tenant_records/{recordId}");
+    expect(rules).toContain("match /imobiliarias/{imobiliariaId}");
     expect(rules).toContain("allow list: if isBootstrapAdmin()");
     expect(rules).toContain("resource.data.imobiliariaEmail == request.auth.token.email");
     expect(rules).toContain("resource.data.corretorEmail == request.auth.token.email");
+  });
+
+  it("enforces hardened schema, hex color validation, bounds, and PII isolation on /imobiliarias/{imobiliariaId}", () => {
+    const imobProps = blueprint.entities.ImobiliariaRecord.properties;
+    expect(blueprint.firestore["/imobiliarias/{imobiliariaId}"]).toBeDefined();
+    expect(imobProps.id.pattern).toBe("^[a-zA-Z0-9_\\-]+$");
+    expect(imobProps.corPrimaria.pattern).toBe("^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$");
+    expect(imobProps.corSecundaria.pattern).toBe("^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$");
+    expect(rules).toContain("function isValidHexColor(hex)");
+    expect(rules).toContain("function isValidImobiliaria(data)");
+    expect(rules).toContain(`<= ${imobProps.endereco.maxLength}`);
+    expect(rules).toContain(`<= ${imobProps.contato.maxLength}`);
+    expect(rules).toContain(`<= ${imobProps.site.maxLength}`);
+    expect(rules).toContain(`<= ${imobProps.logo.maxLength}`);
+    expect(rules).toContain("['ativa', 'inativa']");
+    expect(rules).toContain("incoming().ownerUid == existing().ownerUid");
+    expect(rules).toContain("incoming().status == existing().status");
   });
 });
