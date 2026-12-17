@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Diário do Corretor de Alta Performance - Simulador Corretor Elite 4.0</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Merriweather:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --navy: #0e223d;
+      --navy-light: #17345c;
+      --gold: #c89d3c;
+      --gold-soft: #f5efe0;
+      --gold-border: #e5d3a7;
+      --bg: #f4f5f7;
+      --text: #1f2937;
+      --muted: #6b7280;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    /* Barra de Navegação Superior */
+    .topbar {
+      background-color: var(--navy);
+      color: #fff;
+      padding: 14px 24px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      border-bottom: 2px solid var(--gold);
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .brand span {
+      font-size: 11px;
+      letter-spacing: 2px;
+      color: var(--gold);
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .brand strong {
+      font-family: 'Merriweather', serif;
+      font-size: 16px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    select, input[type="number"], button {
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.2);
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+    }
+
+    select, input[type="number"] {
+      background: var(--navy-light);
+      color: #fff;
+    }
+
+    button {
+      background: var(--gold);
+      color: var(--navy);
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+      transition: opacity 0.2s;
+    }
+
+    button:hover { opacity: 0.9; }
+
+    button.secondary {
+      background: rgba(255,255,255,0.12);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+
+    /* Container Principal (Formato Página A4) */
+    .container {
+      max-width: 820px;
+      margin: 28px auto;
+      padding: 0 16px;
+    }
+
+    .page-card {
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+      padding: 48px 56px;
+      min-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    /* Capa / Páginas Especiais Azul Marinho */
+    .page-card.navy-theme {
+      background: var(--navy);
+      color: #fff;
+      text-align: center;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .navy-subtitle {
+      color: var(--gold);
+      letter-spacing: 3px;
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      margin-bottom: 18px;
+    }
+
+    .navy-title {
+      font-family: 'Merriweather', serif;
+      font-size: 40px;
+      line-height: 1.25;
+      margin-bottom: 24px;
+    }
+
+    .gold-divider {
+      width: 80px;
+      height: 4px;
+      background: var(--gold);
+      margin: 0 auto 28px auto;
+    }
+
+    .navy-desc {
+      font-size: 17px;
+      color: #e5e7eb;
+      max-width: 540px;
+      margin: 0 auto 32px auto;
+    }
+
+    .bonus-box {
+      border: 1px solid var(--gold);
+      padding: 24px 32px;
+      max-width: 600px;
+      margin: 0 auto 36px auto;
+      background: rgba(255,255,255,0.03);
+    }
+
+    .bonus-box h4 {
+      color: #fff;
+      margin-bottom: 8px;
+      font-size: 15px;
+    }
+
+    .bonus-box p {
+      font-size: 14px;
+      color: #d1d5db;
+    }
+
+    .cover-footer {
+      font-size: 13px;
+      color: var(--gold);
+      margin-top: 24px;
+    }
+
+    /* Cabeçalho do Dia */
+    .day-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      border-bottom: 2px solid var(--gold);
+      padding-bottom: 14px;
+      margin-bottom: 28px;
+    }
+
+    .day-number {
+      font-family: 'Merriweather', serif;
+      font-size: 32px;
+      color: var(--navy);
+    }
+
+    .day-number span {
+      color: var(--gold);
+    }
+
+    .day-meta {
+      text-align: right;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      color: var(--gold);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .principle-title {
+      font-family: 'Merriweather', serif;
+      font-size: 24px;
+      color: var(--navy);
+      margin-bottom: 24px;
+    }
+
+    .reflection-text {
+      font-size: 15.5px;
+      color: #374151;
+      margin-bottom: 18px;
+    }
+
+    .exam-question {
+      font-size: 15px;
+      color: var(--navy);
+      margin-bottom: 26px;
+    }
+
+    .action-box {
+      background: var(--gold-soft);
+      border-left: 5px solid var(--gold);
+      padding: 18px 22px;
+      border-radius: 0 6px 6px 0;
+      margin-bottom: 28px;
+      font-weight: 500;
+      color: var(--navy);
+    }
+
+    .quote {
+      font-family: 'Merriweather', serif;
+      font-style: italic;
+      text-align: center;
+      font-size: 17px;
+      color: var(--navy);
+      margin: 24px 0 32px 0;
+    }
+
+    /* Área de Anotações Interativas */
+    .notes-area textarea {
+      width: 100%;
+      height: 165px;
+      border: none;
+      background-image: repeating-linear-gradient(
+        to bottom,
+        transparent,
+        transparent 31px,
+        var(--gold-border) 31px,
+        var(--gold-border) 32px
+      );
+      line-height: 32px;
+      font-family: 'Inter', sans-serif;
+      font-size: 14px;
+      color: var(--navy);
+      resize: vertical;
+      outline: none;
+      padding: 0 4px;
+    }
+
+    .notes-area.tall textarea {
+      height: 130px;
+    }
+
+    .footer-fields {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-top: 24px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field-group input {
+      border: none;
+      border-bottom: 1px solid #9ca3af;
+      padding: 6px 4px;
+      font-size: 14px;
+      color: var(--navy);
+      outline: none;
+    }
+
+    .field-group input:focus {
+      border-bottom-color: var(--gold);
+    }
+
+    .page-footer {
+      display: flex;
+      justify-content: space-between;
+      border-top: 1px solid #e5e7eb;
+      padding-top: 12px;
+      margin-top: 32px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .save-badge {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--navy);
+      color: var(--gold);
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      opacity: 0;
+      transition: opacity 0.3s;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+    }
+
+    .save-badge.show { opacity: 1; }
+
+    /* Tabela 12 Meses */
+    .months-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 16px;
+    }
+    .months-table td {
+      padding: 12px 8px;
+      border-bottom: 1px solid var(--gold-border);
+      vertical-align: top;
+      cursor: pointer;
+    }
+    .months-table tr:hover {
+      background: var(--gold-soft);
+    }
+    .month-name {
+      color: var(--gold);
+      font-weight: 700;
+      width: 130px;
+    }
+
+    .ritual-list {
+      margin: 12px 0 0 20px;
+      color: var(--navy);
+    }
+    .ritual-list li {
+      margin-bottom: 6px;
+    }
+
+    @media (max-width: 640px) {
+      .page-card { padding: 28px 20px; }
+      .footer-fields { grid-template-columns: 1fr; }
+      .navy-title { font-size: 28px; }
+    }
+
+    @media print {
+      .topbar, .save-badge { display: none !important; }
+      body { background: #fff; }
+      .container { margin: 0; max-width: 100%; padding: 0; }
+      .page-card { box-shadow: none; padding: 20px; min-height: auto; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand">
+      <span>Simulador Corretor Elite 4.0</span>
+      <strong>Diário do Corretor de Alta Performance</strong>
+    </div>
+
+    <div class="controls">
+      <select id="viewSelect" onchange="handleNavigation(this.value)">
+        <option value="cover">Capa</option>
+        <option value="howto">Como Usar</option>
+        <option value="months">Os 12 Meses</option>
+        <optgroup label="Meses (Dias 1 a 365)">
+          <option value="day-1">Janeiro - Fundamentos e meta</option>
+          <option value="day-32">Fevereiro - Disciplina e rotina</option>
+          <option value="day-60">Março - Prospecção e relacionamentos</option>
+          <option value="day-91">Abril - Qualificação e escuta</option>
+          <option value="day-121">Maio - A simulação que fecha</option>
+          <option value="day-152">Junho - Proposta, WhatsApp e PDF</option>
+          <option value="day-182">Julho - Documentos Caixa e pasta perfeita</option>
+          <option value="day-213">Agosto - Objeções e negociação</option>
+          <option value="day-244">Setembro - Fechamento e assinatura</option>
+          <option value="day-274">Outubro - Pós-venda e indicações</option>
+          <option value="day-305">Novembro - Gestão, CRM e métricas</option>
+          <option value="day-335">Dezembro - Gratidão, família e legado</option>
+        </optgroup>
+        <option value="review">Revisão do Ano & Compromisso</option>
+      </select>
+
+      <input type="number" id="dayInput" min="1" max="365" placeholder="Dia (1-365)" style="width: 105px;" onchange="goToDay(this.value)">
+      <button class="secondary" onclick="prevPage()">◀ Anterior</button>
+      <button class="secondary" onclick="nextPage()">Próximo ▶</button>
+      <button onclick="window.print()">🖨️ Imprimir / PDF</button>
+    </div>
+  </header>
+
+  <main class="container" id="app"></main>
+  <div class="save-badge" id="saveBadge">✓ Anotação salva</div>
+
+  <script>
+    const mesesConfig = [
+      { nome: "Janeiro", tema: "Fundamentos e meta", sub: "Comece o ano sabendo para onde vai: meta clara, identidade firme e o cliente no centro.", inicio: 1, fim: 31,
+        principios: ["Meta com número e prazo","Identidade antes do resultado","O cliente no centro","Fé que trabalha","Clareza de público","Região que você domina","Meta reversa","Semana desenhada no domingo","Primeira hora do dia","Agenda é compromisso","Dizer não ao disperso","Estudar o produto","Conhecer o financiamento","Preço não é valor","Ética desde o primeiro dia","Organizar a mesa e a mente","CRM como memória","Pasta de cada cliente","Número da semana","Revisão de sexta","Descanso também é estratégia","Família na agenda","Saúde para sustentar o ritmo","Aprender com quem vende","Evitar comparação vazia","Pequenas vitórias diárias","Coragem de começar","Constância acima de motivação","Promessa cumprida","Mês fechado, lição guardada","Janeiro entregue"],
+        acoes: ["Escreva sua meta do mês em número e divida pelas semanas. Deixe visível na agenda e no CRM.","Abra o Simulador e revise seu funil no CRM Kanban: mova cada cliente para a etapa real dele.","Defina hoje os três blocos da semana: prospecção, atendimento e documentos. Proteja os horários.","Liste cinco clientes antigos e envie uma mensagem de valor para cada um, sem pedir nada.","Estude um empreendimento a fundo: preço, entrega, bairro e perfil de quem compra.","Confira sua agenda de amanhã e deixe o primeiro compromisso do dia já preparado.","Revise a semana em quinze minutos: conversas, simulações, propostas e pastas. Anote um ajuste."]
+      },
+      { nome: "Fevereiro", tema: "Disciplina e rotina", sub: "Alta performance não é intensidade de um dia; é constância de todos os dias.", inicio: 32, fim: 59,
+        principios: ["Acordar com propósito","Bloco de prospecção sagrado","Quinze minutos de CRM","Follow-up sem falta","Telefone sem medo","Mensagem com nome próprio","Não deixar para amanhã","Rotina de plantão","Chegar antes, sair depois","Registrar tudo no mesmo dia","Agenda de amanhã, hoje","Foco em uma tarefa","Celular a serviço, não dono","Energia administrada","Almoço sem tela","Corpo treinado, mente firme","Leitura de dez páginas","Revisar metas no meio do mês","Corrigir rota sem drama","Semana sem desculpa","Sábado de relacionamento","Domingo de preparo","Pontualidade é respeito","Responder rápido, com calma","Fazer o básico bem feito","Disciplina quando ninguém vê","Hábito que protege a meta","Fevereiro: ritmo consolidado"],
+        acoes: ["Faça quinze minutos de CRM antes de qualquer rede social: follow-ups vencidos primeiro.","Bloqueie uma hora de prospecção e cumpra como compromisso com cliente.","Envie follow-up para todos os clientes que receberam proposta e ainda não responderam.","Registre no mesmo dia cada conversa, com próximo passo e data combinada.","Prepare a agenda de amanhã antes de encerrar o dia, com as três prioridades no topo.","Responda mensagens pendentes com calma e clareza, encerrando cada uma com próximo passo.","Revise suas metas do mês e ajuste a rota sem drama: o que entra, o que sai, o que continua."]
+      },
+      { nome: "Março", tema: "Prospecção e relacionamentos", sub: "Quem não é lembrado não é chamado. Presença diária gera oportunidade.", inicio: 60, fim: 90,
+        principios: ["Lista de reativação","Antigo cliente, nova conversa","Conteúdo que ajuda","Vídeo curto, verdade longa","Parceria com síndico","Parceria com comércio local","Plantão com presença","Indique e seja indicado","Perguntar quem mais precisa","Rede de contatos viva","Mensagem de valor, não de pressão","Aniversário lembrado","Bairro que você conhece","Porta a porta com respeito","Feira e evento local","Grupo da comunidade","História de cliente real","Antes e depois da entrega","Dúvida frequente vira conteúdo","Live de perguntas","Story de bastidor","Foto profissional atualizada","Bio que diz o que você faz","Link que leva à conversa","Responder comentário com atenção","Prospecção em dupla","Meta diária de conversas","Não desistir no terceiro não","Registrar origem de cada lead","Quem some, não vende","Março: funil cheio"],
+        acoes: ["Reative dez contatos antigos com mensagem personalizada e uma pergunta simples.","Grave um vídeo curto respondendo à dúvida mais comum dos seus clientes.","Peça indicação a um cliente satisfeito, com nome e contexto: quem você conhece que...?","Atualize bio, foto e link dos seus perfis para dizer claramente o que você vende e onde.","Registre a origem de cada lead novo no CRM para saber o que realmente traz cliente.","Faça uma parceria local hoje: síndico, comércio ou prestador que atende seu público.","Publique um conteúdo que ajude: simulação explicada, documento necessário ou erro a evitar."]
+      },
+      { nome: "Abril", tema: "Qualificação e escuta", sub: "Antes de vender o imóvel, entenda a vida de quem vai morar nele.", inicio: 91, fim: 120,
+        principios: ["Escutar antes de mostrar","As oito perguntas","Renda real, não presumida","Entrada disponível","Prazo da família","Motivo da mudança","Quem decide junto","Medo por trás da dúvida","Enquadrado, não aprovado","Faixa do programa certa","Comprometimento de renda","Idade e prazo do financiamento","Documentos desde o início","Nome limpo, caminho livre","Cônjuge na conversa","Filhos e escola no mapa","Trabalho e deslocamento","Sonho com pé no chão","Sinal verde, avançar","Sinal de alerta, cuidar","Qualificar é respeitar","Não empurrar imóvel errado","Resumo do que ouviu","Próximo passo combinado","CRM atualizado após a conversa","Pergunta que abre a verdade","Silêncio que acolhe","Confiança construída devagar","Anotar a dor com as palavras dele","Abril: escuta que vende"],
+        acoes: ["Antes da próxima visita, faça as oito perguntas de qualificação e registre as respostas.","Confira renda, entrada, prazo e quem decide junto antes de montar qualquer cenário.","Use a simulação rápida para enquadrar faixa e parcela, dizendo: enquadrado na simulação, sujeito à análise do banco.","Anote a dor do cliente com as palavras dele no CRM; use essas palavras na proposta.","Convide o cônjuge para a próxima conversa e explique por que a decisão a dois é mais segura.","Liste os documentos que a família já tem e os que faltam, sem assustar: um passo de cada vez.","Resuma o que ouviu e confirme: é isso mesmo? Só então avance para o imóvel certo."]
+      },
+      { nome: "Maio", tema: "A simulação que fecha", sub: "Número bem explicado vira decisão: SAC, PRICE e pró-soluto sem economês.", inicio: 121, fim: 151,
+        principios: ["Simulação rápida com critério","SAC explicado sem economês","PRICE sem mistério","Três cenários, uma decisão","Pró-soluto com transparência","Fluxo com percentuais","Evolução de obra clara","Parcela que cabe no mês","Entrada parcelada com regra","Subsídio explicado","Cota e limite de renda","Simulação técnica em cinco blocos","Customizar sem confundir","Comparar sem manipular","Número na tela, olho no cliente","Pergunta depois do número","Erro de digitação custa venda","Conferir antes de enviar","Simulação personalizada","O que muda se a renda muda","Prazo maior, parcela menor","Amortização como esperança","Custo total sem esconder","Taxa não é tudo","Seguro e taxas no mapa","Cliente que entende, decide","Família vendo o mesmo número","Simular para o casal","Registrar cenário escolhido","Maio: número que fecha","Simulação com responsabilidade"],
+        acoes: ["Monte três cenários para um cliente real: SAC, PRICE e pró-soluto, e explique a diferença em linguagem simples.","Confira cada número antes de enviar: renda, entrada, prazo, cota e comprometimento de renda.","Use a simulação técnica em cinco blocos para o cliente que precisa de detalhe e transparência.","Mostre o fluxo com percentuais fechando cem por cento, sem deixar parcela escondida.","Explique subsídio, cota e limite de renda com calma, registrando o cenário escolhido no CRM.","Simule para o casal junto, na mesma tela ou na mesma chamada, para os dois verem o mesmo número.","Pergunte depois do número: o que ficou claro e o que ainda preocupa? Anote a resposta."]
+      },
+      { nome: "Junho", tema: "Proposta, WhatsApp e PDF", sub: "A entrega profissional separa o corretor comum do corretor de elite.", inicio: 152, fim: 181,
+        principios: ["Proposta em um clique","A4 em folha única","PDF que abre em qualquer celular","WhatsApp formatado","Resumo antes do anexo","Áudio curto que humaniza","Pergunta de decisão","Validade da proposta","Assinatura e aviso legal","Nome do cliente na proposta","Observação que evita dúvida","Enviar e confirmar leitura","Follow-up de 24 horas","Follow-up de três dias","Não mandar só o preço","Foto boa vende visita","Tour guiado com roteiro","Central de Marketing a favor","Luiza IA como apoio","Mensagem de bom dia com valor","Reenviar sem constranger","Proposta para a imobiliária","Proposta para a construtora","Padrão visual da equipe","Arquivo nomeado com ordem","Backup da proposta","Cliente comparando propostas","Junho: entrega de elite","Proposta que a família entende","Entregar e conduzir"],
+        acoes: ["Gere a proposta em um clique, confira nome, validade e observações, e envie resumo + PDF no WhatsApp.","Envie um áudio curto de até um minuto humanizando a proposta e terminando com pergunta de decisão.","Faça follow-up de 24 horas em todas as propostas enviadas ontem, sem pressão e com clareza.","Padronize o nome dos arquivos de proposta e guarde cópia organizada por cliente.","Use a Central de Marketing e a Luiza IA como apoio, revisando tudo antes de enviar ao cliente.","Reenvie uma proposta antiga com contexto novo: o que mudou e por que vale olhar de novo.","Confira se a proposta em A4 está em folha única, legível e com assinaturas e aviso legal."]
+      },
+      { nome: "Julho", tema: "Documentos Caixa e pasta perfeita", sub: "Pasta completa é venda sem retrabalho: do sim à assinatura com ordem.", inicio: 182, fim: 212,
+        principios: ["Checklist da pasta perfeita","Ficha cadastral completa","Ficha MO sem erro","Declaração de renda informal","Declaração de residência","Carta de cancelamento SICAQ","Documento legível, foto nítida","Pedir uma vez, pedir certo","Instrução por WhatsApp","Conferir nome e CPF","Estado civil atualizado","Comprovante dentro do prazo","Extrato que comprova","Carteira de trabalho organizada","Imposto de renda quando houver","Certidão sem surpresa","Pasta do casal","Pasta do autônomo","Pasta do servidor","Prazo do banco respeitado","Não prometer aprovação","Atualizar o cliente do andamento","Documento vencido, aviso cedo","Assinatura igual ao documento","Cópia guardada com segurança","Sigilo dos dados do cliente","Equipe falando a mesma língua","Correspondente como parceiro","Julho: pasta sem retrabalho","Do sim à assinatura","Ordem que acelera"],
+        acoes: ["Monte o checklist da pasta de um cliente e peça de uma vez, com instrução clara por WhatsApp.","Confira ficha cadastral e ficha MO campo a campo: nome, CPF, estado civil e assinatura.","Prepare a declaração de renda informal ou de residência de quem precisa, explicando o porquê.","Verifique documentos vencidos ou ilegíveis e avise o cliente cedo, com prazo e exemplo.","Atualize o cliente sobre o andamento da pasta, mesmo que a notícia seja: ainda em análise.","Guarde cópias com segurança e sigilo; dado do cliente não circula sem necessidade.","Alinhe com o correspondente ou a equipe o que falta em cada pasta aberta."]
+      },
+      { nome: "Agosto", tema: "Objeções e negociação", sub: "Objeção não é rejeição; é pedido de mais clareza, segurança ou tempo.", inicio: 213, fim: 243,
+        principios: ["Objeção é informação","Parcela alta, caminho claro","Vou pensar: pensar no quê?","Sem entrada, com plano","Medo de não aprovar","Preciso falar com meu cônjuge","O concorrente ofereceu menos","Renda informal com prova","Juros que assustam","Prazo longo que cansa","Imóvel longe do trabalho","Medo de perder o emprego","Família contra a compra","Esperar baixar o preço","Entrada que falta pouco","Documento que falta","Vergonha de mostrar a renda","Experiência ruim no passado","Comparar aluguel e parcela","Negociar sem desvalorizar","Desconto com critério","Condição com prazo real","Não criar urgência falsa","Silêncio depois da proposta","Pergunta que destrava","Resumo e próximo passo","Cliente que volta","Perder com elegância","Aprender com o não","Agosto: objeção vencida com verdade","Negociação ganha-ganha"],
+        acoes: ["Escolha uma objeção aberta e responda com o método: acolher, esclarecer, mostrar cenário e combinar próximo passo.","Para parcela alta, apresente alternativas reais: prazo, entrada, pró-soluto ou outro imóvel — sem maquiagem.","Pergunte ao cliente que vai pensar: o que exatamente você quer pensar? E combine data de retorno.","Transforme falta de entrada em plano com prazo e valor mensal, registrado no CRM.","Diante do medo de não aprovar, mostre o enquadramento da simulação e os documentos que fortalecem a pasta.","Negocie desconto com critério e prazo real, registrando a condição na gestão de vendas.","Registre o motivo de cada não desta semana; o padrão ensina mais que a desculpa."]
+      },
+      { nome: "Setembro", tema: "Fechamento e assinatura", sub: "Fechar é conduzir com calma quem já decidiu, mas ainda teme errar.", inicio: 244, fim: 273,
+        principios: ["Pergunta de fechamento","Dois caminhos, uma escolha","Resumo antes do sim","Família reunida para decidir","Contrato lido com calma","Cláusula explicada","Valor total sem surpresa","Data da assinatura marcada","Documento final conferido","Pagamento com comprovante","Chave com cerimônia","Foto da entrega com permissão","Medo da última hora","Não apressar quem assina","Testemunha e registro","Gestão de vendas atualizada","Desconto registrado","Busca por nome, CPF e e-mail","Relatório de conversão","Venda da equipe celebrada","Comissão com transparência","Pós-assinatura imediato","Cliente abraçado, não abandonado","Indicação pedida na alegria","Avaliação pedida com jeitinho","Setembro: fechamento sereno","Assinatura é começo","Meta do trimestre","Fechar o mês sem pendência","Celebrar sem acomodar"],
+        acoes: ["Faça a pergunta de fechamento com dois caminhos claros e silêncio depois dela.","Reúna a família, resuma cenário, documentos e prazos, e confirme a decisão sem pressa.","Leia o contrato com o cliente, cláusula a cláusula nos pontos de valor, prazo e multa.","Confira documentos finais e comprovantes antes da assinatura, sem deixar para a última hora.","Atualize a gestão de vendas no mesmo dia: valor, desconto, busca por nome e CPF conferidos.","Celebre a assinatura com foto autorizada e peça indicação e avaliação no momento da alegria.","Marque o pós-assinatura: ligação de sete dias e de trinta dias já na agenda."]
+      },
+      { nome: "Outubro", tema: "Pós-venda e indicações", sub: "A venda termina na assinatura; a reputação começa nela.", inicio: 274, fim: 304,
+        principios: ["Ligação de sete dias","Ligação de trinta dias","Aniversário da compra","Mudança acompanhada","Indicação é confiança emprestada","Pedir indicação sem vergonha","Cliente vira parceiro","Depoimento com autorização","Resolver problema rápido","Não sumir depois da comissão","Cartão de agradecimento","Visita ao novo lar","Rede de vizinhos","Indicação da família","Indicação do trabalho","Programa de indicação claro","Recompensa com regra","CRM de pós-venda","Data da entrega das chaves","Obra acompanhada de perto","Atualização da construtora","Cliente informado não reclama","Reputação construída no detalhe","Erro assumido e corrigido","Outubro: cliente que indica","Fila de espera de indicados","Atender indicado como ouro","Fechar o ciclo com gratidão","Pós-venda da imobiliária","Pós-venda da construtora","Cliente para a vida"],
+        acoes: ["Ligue para clientes que assinaram há sete e há trinta dias; pergunte como estão, sem vender nada.","Peça indicação a três clientes satisfeitos, explicando quem você ajuda melhor.","Acompanhe a obra ou a entrega de um cliente e envie atualização antes que ele pergunte.","Registre aniversário da compra e data das chaves no CRM de pós-venda.","Resolva hoje um problema pequeno de cliente antigo; reputação mora no detalhe.","Peça depoimento com autorização e guarde para usar com verdade no seu conteúdo.","Agradeça por escrito a um cliente ou parceiro que indicou você neste mês."]
+      },
+      { nome: "Novembro", tema: "Gestão, CRM e métricas", sub: "Para corretor, imobiliária e construtora: o que é medido, melhora.", inicio: 305, fim: 334,
+        principios: ["Funil que você enxerga","Kanban sem lead esquecido","Duplicidade bloqueada","Agenda de follow-ups","Dashboard executivo","Taxa de conversão","Origem que mais vende","Tempo de primeira resposta","Reunião de segunda","Meta da equipe","Treinar quem chegou","Corretor acompanhado de perto","Plantão com escala justa","Imobiliária com processo","Construtora com previsibilidade","Estoque que gira","Preço revisado com dado","Campanha medida","Custo por lead","Lead que vira visita","Visita que vira proposta","Proposta que vira pasta","Pasta que vira assinatura","Relatório em A4 e CSV","Senha e acesso com cuidado","ID de imobiliária e corretor","Segurança dos dados","Novembro: gestão que libera","Revisão do ano em números","Planejar dezembro"],
+        acoes: ["Abra o dashboard e compare conversas, visitas, propostas, pastas e assinaturas do mês.","Limpe o Kanban: nenhum lead sem próximo passo, nenhuma duplicidade sem tratamento.","Meça tempo de primeira resposta e origem que mais converte; invista onde funciona.","Reúna a equipe por trinta minutos com números na mesa e um único ajuste para a semana.","Revise acessos, senhas e IDs de imobiliária e corretor; segurança também é gestão.","Exporte o relatório em A4 ou CSV e arquive a foto do mês para comparar depois.","Treine uma pessoa da equipe em um recurso da plataforma: simulação, proposta ou documentos."]
+      },
+      { nome: "Dezembro", tema: "Gratidão, família e legado", sub: "Terminar bem é preparar o próximo ano com fé, família e aprendizado.", inicio: 335, fim: 365,
+        principios: ["Gratidão pelo ano","Família que sustentou","Descanso merecido","Perdoar e seguir","Cliente que virou amigo","Erro que ensinou","Meta batida, humildade mantida","Meta não batida, lição guardada","Saúde em primeiro lugar","Fé renovada","Generosidade com quem começa","Doar tempo e conhecimento","Casa arrumada, mente leve","Finanças pessoais em ordem","Reserva para o próximo ano","Investir em aprendizado","Novo produto estudado","Nova região mapeada","Equipe agradecida","Parceiro reconhecido","Correspondente valorizado","Natal com presença","Ano novo com plano","Meta do próximo ano","Calendário do próximo ano","Primeira semana desenhada","Compromisso assinado consigo","Legado além da comissão","Dezembro: terminar bem","Último dia, coração grato","Pronto para recomeçar"],
+        acoes: ["Agradeça nominalmente a clientes, parceiros e família que fizeram parte do seu ano.","Revise o ano em números e em lições: o que repetir, o que corrigir, o que encerrar.","Organize finanças pessoais e reserva para começar o próximo ano sem aperto.","Desenhe a primeira semana do próximo ano e a meta reversa do primeiro trimestre.","Invista em um aprendizado novo: produto, região ou habilidade de atendimento.","Descanse de verdade em um dia inteiro, sem culpa: corpo e mente também são ferramenta.","Escreva seu compromisso para o próximo ano e assine embaixo, como quem fecha consigo mesmo."]
+      }
+    ];
+
+    const reflexoesTemplates = [
+      p => `Pressa vende uma vez; reputação vende a vida inteira. ${p} protege a sua reputação. Prefira a conversa honesta, o cenário completo e o documento conferido. O cliente pode até demorar a decidir, mas nunca esquece quem foi verdadeiro com ele.`,
+      p => `A venda imobiliária mexe com o maior sonho de muita família. Por isso, ${p.toLowerCase()} não é técnica fria: é cuidado com gente. Quando você trata o número com verdade e a pessoa com respeito, a confiança aparece — e confiança é o alicerce de qualquer fechamento duradouro.`,
+      p => `Quem trabalha com moradia trabalha com esperança. ${p} pede que você honre essa esperança com preparo. Estude o produto, domine a simulação e chegue à conversa pronto para responder sem rodeio — e para admitir, com humildade, o que ainda vai confirmar.`,
+      p => `O corretor de elite não depende do humor do mercado. Ele tem princípio, processo e presença. ${p} fortalece os três. Antes de abrir o celular para o mundo, abra a agenda para a sua meta e decida onde a sua energia vai morar hoje.`,
+      p => `Equipe forte não nasce de cobrança solta; nasce de processo claro e exemplo diário. ${p} vale para o corretor autônomo, para a imobiliária e para a construtora: quem lidera pelo exemplo não precisa gritar para ser seguido.`,
+      p => `A constância é uma forma silenciosa de fé: você planta hoje o que ainda não vê. ${p} é semente boa. Regue com follow-up, com registro no CRM e com a palavra cumprida, e o funil de amanhã agradecerá o cuidado de hoje.`,
+      p => `Muita gente confunde movimento com progresso. ${p} lembra que progresso tem direção: cada conversa, cada simulação e cada documento precisam apontar para a decisão segura da família. Respire, revise o essencial e faça a próxima coisa certa, sem pressa e sem descuido.`,
+      p => `Toda meta grande é feita de dias bem vividos. ${p} transforma este dia em degrau. Não despreze a tarefa simples: a mensagem enviada, a pasta conferida e a proposta entregue no WhatsApp são os tijolos da casa que você também está construindo.`,
+      p => `Nem todo dia traz assinatura, mas todo dia pode trazer avanço. ${p} é o avanço de hoje: pequeno por fora, decisivo por dentro. Quem repete o certo nos dias comuns está pronto quando a grande oportunidade chama pelo nome.`,
+      p => `O medo do cliente quase nunca é do imóvel; é de errar. ${p} reduz esse medo com informação organizada. Mostre cenários, explique o pró-soluto, entregue em PDF e dê tempo para a família conversar. Segurança se constrói, não se impõe.`,
+      p => `Há uma diferença entre vender um imóvel e conduzir uma família até a casa dela. ${p} mora nessa diferença. Escute mais, explique melhor e nunca prometa o que depende do banco: prometa o seu trabalho, a sua clareza e o seu acompanhamento até o fim.`,
+      p => `Há dias em que o mercado parece silencioso, mas é justamente neles que ${p.toLowerCase()} separa quem espera de quem constrói. O cliente percebe, mesmo sem saber explicar, quando o corretor está inteiro na conversa. Hoje, não busque impressionar: busque servir com clareza, e deixe o resultado nascer dessa postura.`
+    ];
+
+    const perguntasExame = [
+      "Onde a pressa pode me fazer prometer o que não devo?",
+      "Qual número eu preciso olhar de frente, sem medo?",
+      "Qual cliente precisa exatamente disso hoje?",
+      "Que registro no CRM vai proteger esta decisão amanhã?",
+      "O que posso simplificar para o cliente entender melhor?",
+      "O que estou adiando que, feito hoje, destrava a semana?",
+      "Quem da minha equipe ou família precisa ouvir meu agradecimento hoje?",
+      "O que este princípio pede de mim, concretamente, nas próximas 24 horas?"
+    ];
+
+    const frasesDoDia = [
+      "O funil de amanhã nasce do cuidado de hoje.",
+      "Cliente informado não tem medo de decidir.",
+      "Follow-up é respeito pelo tempo de quem sonha.",
+      "O não de hoje ensina o sim de amanhã.",
+      "Constância vence intensidade sem direção.",
+      "Escutar é a primeira forma de vender.",
+      "Pequeno avanço diário, grande ano construído.",
+      "Não vendo pressa; conduzo decisão.",
+      "Presença diária gera lembrança; lembrança gera chamada.",
+      "Número claro, família segura, decisão serena.",
+      "Pasta completa, assinatura sem retrabalho.",
+      "Ética não é custo; é o maior ativo do corretor.",
+      "Meta sem rotina é só desejo.",
+      "Simulação personalizada respeita a renda de cada família.",
+      "Quem cumpre a palavra constrói reputação.",
+      "Proposta bem entregue já é meio fechamento.",
+      "Quem registra, lembra. Quem lembra, vende.",
+      "Gratidão abre a porta da próxima oportunidade.",
+      "Fechar bem é cuidar depois da assinatura.",
+      "Não prometo aprovação; prometo trabalho e verdade.",
+      "Disciplina é a fé colocada na agenda.",
+      "A casa do cliente começa na minha organização.",
+      "Equipe com processo vende com previsibilidade.",
+      "Hoje eu sirvo primeiro; a venda é consequência."
+    ];
+
+    let currentView = "cover";
+    const app = document.getElementById("app");
+    const viewSelect = document.getElementById("viewSelect");
+    const dayInput = document.getElementById("dayInput");
+    const saveBadge = document.getElementById("saveBadge");
+    let badgeTimer;
+
+    function showSaveBadge() {
+      saveBadge.classList.add("show");
+      clearTimeout(badgeTimer);
+      badgeTimer = setTimeout(() => saveBadge.classList.remove("show"), 1600);
+    }
+
+    function saveField(key, value) {
+      localStorage.setItem("diario_elite_" + key, value);
+      showSaveBadge();
+    }
+
+    function getField(key) {
+      return localStorage.getItem("diario_elite_" + key) || "";
+    }
+
+    function getDayData(day) {
+      const mes = mesesConfig.find(m => day >= m.inicio && day <= m.fim);
+      const dayOfMonth = day - mes.inicio + 1;
+      const idx = dayOfMonth - 1;
+      const principio = mes.principios[idx];
+      const acao = mes.acoes[idx % mes.acoes.length];
+      const reflexao = reflexoesTemplates[(day - 1) % reflexoesTemplates.length](principio);
+      const pergunta = perguntasExame[(day - 1) % perguntasExame.length];
+      const frase = frasesDoDia[(day - 1) % frasesDoDia.length];
+      return { day, dayOfMonth, mes, principio, acao, reflexao, pergunta, frase };
+    }
+
+    function renderCover() {
+      app.innerHTML = `
+        <section class="page-card navy-theme">
+          <div class="navy-subtitle">Simulador Corretor Elite 4.0</div>
+          <h1 class="navy-title">Diário do Corretor de<br>Alta Performance</h1>
+          <div class="gold-divider"></div>
+          <p class="navy-desc">365 dias para corretores, imobiliárias e construtoras que fecham com verdade, processo e presença.</p>
+          <div class="bonus-box">
+            <h4>Bônus da renovação do plano anual</h4>
+            <p>Um princípio, uma reflexão e uma ação prática por dia — ligados à rotina comercial e à plataforma completa: CRM, simulação, proposta no WhatsApp e em PDF, documentos Caixa, fechamento e pós-venda.</p>
+          </div>
+          <p class="navy-desc" style="font-size:15px; margin-bottom:12px;">Foco no fechamento e na entrega.<br>A simulação rápida é o meio; a confiança é o caminho.</p>
+          <button onclick="navigate('howto')" style="padding:12px 28px; font-size:15px; margin-top:10px;">Começar a Jornada</button>
+          <div class="cover-footer">Diário do Corretor de Alta Performance • 365 Dias</div>
+        </section>
+      `;
+    }
+
+    function renderHowTo() {
+      app.innerHTML = `
+        <section class="page-card">
+          <div>
+            <div class="day-header">
+              <div class="day-number">Como <span>usar</span></div>
+              <div class="day-meta">Guia de Uso</div>
+            </div>
+            <p class="reflection-text">Reserve de cinco a dez minutos no início do dia, antes do plantão e antes das redes sociais. Leia o princípio, medite na reflexão, execute a ação prática e escreva nas linhas o que você fez, o que aprendeu e qual cliente foi alcançado.</p>
+            <p class="reflection-text">Cada mês tem um tema que acompanha o ciclo real da venda: fundamentos, disciplina, prospecção, qualificação, simulação, proposta, documentos, objeções, fechamento, pós-venda, gestão e gratidão. Você pode começar em 1º de janeiro ou no dia em que receber o material — o importante é não pular dias: constância acima de intensidade.</p>
+            <div class="action-box">
+              <strong>Regra de ouro, repetida o ano inteiro:</strong> nunca prometa aprovação de financiamento. Diga <em>enquadrado na simulação, sujeito à análise do banco</em>, confirme as exigências vigentes de documentos e prometa apenas o que depende de você: clareza, processo e acompanhamento.
+            </div>
+            <div class="section-label" style="margin-top:24px;">Ritual de 10 Minutos</div>
+            <ol class="ritual-list">
+              <li>Leia o princípio em voz alta.</li>
+              <li>Reflita e responda à pergunta de exame.</li>
+              <li>Execute a ação prática na plataforma ou com um cliente real.</li>
+              <li>Repita a frase do dia antes da primeira conversa.</li>
+              <li>Anote resultado, nome do cliente e próximo passo.</li>
+            </ol>
+            <p class="reflection-text" style="font-size:13px; color:var(--muted); margin-top:24px;">Datas em ano comum (365 dias). Em ano bissexto, repita o Dia 365 ou use-o como dia de revisão em 29 de fevereiro.</p>
+          </div>
+          <div class="page-footer">
+            <span>Diário do Corretor de Alta Performance</span>
+            <span>Simulador Corretor Elite 4.0 • Como Usar</span>
+          </div>
+        </section>
+      `;
+    }
+
+    function renderMonths() {
+      const rows = mesesConfig.map(m => `
+        <tr onclick="goToDay(${m.inicio})">
+          <td class="month-name">${m.nome}</td>
+          <td>
+            <strong style="color:var(--navy);">${m.tema}</strong><br>
+            <span style="font-size:13px; color:var(--muted);">${m.sub}</span>
+          </td>
+          <td style="text-align:right; font-size:12px; color:var(--muted); white-space:nowrap;">Dias ${m.inicio}–${m.fim}</td>
+        </tr>
+      `).join("");
+
+      app.innerHTML = `
+        <section class="page-card">
+          <div>
+            <div class="day-header">
+              <div class="day-number">Os <span>12 meses</span> do ano</div>
+              <div class="day-meta">Índice Anual</div>
+            </div>
+            <p class="reflection-text" style="font-size:14px; color:var(--muted);">Clique em qualquer mês para ir diretamente ao primeiro dia correspondente.</p>
+            <table class="months-table">${rows}</table>
+          </div>
+          <div class="page-footer">
+            <span>Diário do Corretor de Alta Performance</span>
+            <span>Simulador Corretor Elite 4.0 • Os 12 Meses</span>
+          </div>
+        </section>
+      `;
+    }
+
+    function renderDay(day) {
+      const d = getDayData(day);
+      const noteKey = `day_${day}_note`;
+      const clientKey = `day_${day}_client`;
+      const nextKey = `day_${day}_next`;
+
+      app.innerHTML = `
+        <section class="page-card">
+          <div>
+            <div class="day-header">
+              <div class="day-number">Dia <span>${d.day}</span></div>
+              <div class="day-meta">
+                <strong>${d.dayOfMonth} de ${d.mes.nome.toLowerCase()}</strong><br>
+                ${d.mes.tema}
+              </div>
+            </div>
+
+            <div class="section-label">Princípio do Dia</div>
+            <h2 class="principle-title">${d.principio}</h2>
+
+            <div class="section-label">Reflexão</div>
+            <p class="reflection-text">${d.reflexao}</p>
+            <p class="exam-question"><strong>Pergunta de exame:</strong> ${d.pergunta}</p>
+
+            <div class="section-label">Ação Prática de Hoje</div>
+            <div class="action-box">${d.acao}</div>
+
+            <div class="quote">"${d.frase}"</div>
+
+            <div class="section-label">Minha Anotação</div>
+            <div class="notes-area">
+              <textarea placeholder="Escreva aqui o que você fez, o que aprendeu e como aplicou este princípio hoje..." oninput="saveField('${noteKey}', this.value)">${getField(noteKey)}</textarea>
+            </div>
+
+            <div class="footer-fields">
+              <div class="field-group">
+                <label>Cliente alcançado hoje:</label>
+                <input type="text" value="${getField(clientKey).replace(/"/g, '&quot;')}" oninput="saveField('${clientKey}', this.value)">
+              </div>
+              <div class="field-group">
+                <label>Próximo passo e data:</label>
+                <input type="text" value="${getField(nextKey).replace(/"/g, '&quot;')}" oninput="saveField('${nextKey}', this.value)">
+              </div>
+            </div>
+          </div>
+
+          <div class="page-footer">
+            <span>Diário do Corretor de Alta Performance</span>
+            <span>Simulador Corretor Elite 4.0 • Dia ${d.day}/365</span>
+          </div>
+        </section>
+      `;
+    }
+
+    function renderReview() {
+      app.innerHTML = `
+        <section class="page-card">
+          <div>
+            <div class="day-header">
+              <div class="day-number">Revisão do ano e <span>compromisso</span></div>
+              <div class="day-meta">Encerramento</div>
+            </div>
+            <p class="reflection-text">Você chegou ao fim dos 365 dias. Antes de virar a página para o próximo ano, responda com verdade — de preferência relendo suas anotações mês a mês.</p>
+
+            <div class="section-label" style="margin-top:20px;">O que o ano me ensinou</div>
+            <div class="notes-area tall">
+              <textarea placeholder="Anote as principais lições do ano..." oninput="saveField('review_learned', this.value)">${getField('review_learned')}</textarea>
+            </div>
+
+            <div class="section-label" style="margin-top:20px;">Clientes e parceiros a agradecer</div>
+            <div class="notes-area tall">
+              <textarea placeholder="Liste nomes de clientes, parceiros e familiares..." oninput="saveField('review_thanks', this.value)">${getField('review_thanks')}</textarea>
+            </div>
+
+            <div class="section-label" style="margin-top:24px;">Meu compromisso para o próximo ano</div>
+            <div class="action-box">
+              Eu me comprometo a manter princípio, processo e presença: prospecção diária, qualificação com escuta, simulação personalizada, proposta entregue no WhatsApp e em PDF, pasta de documentos completa, fechamento sereno e pós-venda que gera indicação — sem nunca prometer aprovação que depende do banco.
+            </div>
+
+            <div class="footer-fields">
+              <div class="field-group">
+                <label>Assinatura:</label>
+                <input type="text" value="${getField('review_sign').replace(/"/g, '&quot;')}" oninput="saveField('review_sign', this.value)">
+              </div>
+              <div class="field-group">
+                <label>Data:</label>
+                <input type="text" placeholder="__/__/____" value="${getField('review_date').replace(/"/g, '&quot;')}" oninput="saveField('review_date', this.value)">
+              </div>
+            </div>
+          </div>
+
+          <div class="page-footer">
+            <span>Diário do Corretor de Alta Performance – 365 dias</span>
+            <span>Bônus da renovação do plano anual • Simulador Corretor Elite 4.0</span>
+          </div>
+        </section>
+      `;
+    }
+
+    function navigate(view) {
+      currentView = view;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      if (view === "cover") {
+        viewSelect.value = "cover";
+        dayInput.value = "";
+        renderCover();
+      } else if (view === "howto") {
+        viewSelect.value = "howto";
+        dayInput.value = "";
+        renderHowTo();
+      } else if (view === "months") {
+        viewSelect.value = "months";
+        dayInput.value = "";
+        renderMonths();
+      } else if (view === "review") {
+        viewSelect.value = "review";
+        dayInput.value = "";
+        renderReview();
+      } else if (view.startsWith("day-")) {
+        const d = parseInt(view.replace("day-", ""), 10);
+        dayInput.value = d;
+        const mes = mesesConfig.find(m => d >= m.inicio && d <= m.fim);
+        if (mes) viewSelect.value = `day-${mes.inicio}`;
+        renderDay(d);
+      }
+    }
+
+    function handleNavigation(val) {
+      navigate(val);
+    }
+
+    function goToDay(val) {
+      let d = parseInt(val, 10);
+      if (isNaN(d) || d < 1) d = 1;
+      if (d > 365) d = 365;
+      navigate(`day-${d}`);
+    }
+
+    function prevPage() {
+      if (currentView === "cover") return;
+      if (currentView === "howto") return navigate("cover");
+      if (currentView === "months") return navigate("howto");
+      if (currentView === "review") return navigate("day-365");
+      if (currentView.startsWith("day-")) {
+        const d = parseInt(currentView.replace("day-", ""), 10);
+        if (d <= 1) return navigate("months");
+        return navigate(`day-${d - 1}`);
+      }
+    }
+
+    function nextPage() {
+      if (currentView === "cover") return navigate("howto");
+      if (currentView === "howto") return navigate("months");
+      if (currentView === "months") return navigate("day-1");
+      if (currentView === "review") return;
+      if (currentView.startsWith("day-")) {
+        const d = parseInt(currentView.replace("day-", ""), 10);
+        if (d >= 365) return navigate("review");
+        return navigate(`day-${d + 1}`);
+      }
+    }
+
+    // Inicialização
+    navigate("cover");
+  </script>
+</body>
+</html>
+```[cite: 1, 2, 3, 5, 381]

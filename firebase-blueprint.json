@@ -666,6 +666,145 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "DiarioAltaPerformanceRecord": {
+      "title": "DiarioAltaPerformanceRecord",
+      "description": "Daily high-performance broker journal, activity counters, goals, and routine checklist stored per user and date.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Sanitized document ID formatted as uid_YYYY-MM-DD.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the broker who owns this journal entry (immutable).",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "data": {
+          "type": "string",
+          "description": "Calendar date of the entry in YYYY-MM-DD format (immutable).",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "energia": {
+          "type": "string",
+          "enum": ["baixo", "moderado", "alto", "maximo"],
+          "description": "Self-reported energy and focus level for the day.",
+          "maxLength": 16
+        },
+        "prospeccoes": {
+          "type": "number",
+          "description": "Completed outbound calls/contacts (0..9999)."
+        },
+        "metaProspeccoes": {
+          "type": "number",
+          "description": "Daily goal for outbound calls/contacts (0..9999)."
+        },
+        "followups": {
+          "type": "number",
+          "description": "Completed WhatsApp follow-ups (0..9999)."
+        },
+        "metaFollowups": {
+          "type": "number",
+          "description": "Daily goal for WhatsApp follow-ups (0..9999)."
+        },
+        "simulacoes": {
+          "type": "number",
+          "description": "Completed simulations (0..9999)."
+        },
+        "metaSimulacoes": {
+          "type": "number",
+          "description": "Daily goal for simulations (0..9999)."
+        },
+        "visitas": {
+          "type": "number",
+          "description": "Completed client visits or meetings (0..9999)."
+        },
+        "metaVisitas": {
+          "type": "number",
+          "description": "Daily goal for client visits or meetings (0..9999)."
+        },
+        "propostas": {
+          "type": "number",
+          "description": "Completed commercial proposals sent (0..9999)."
+        },
+        "metaPropostas": {
+          "type": "number",
+          "description": "Daily goal for commercial proposals sent (0..9999)."
+        },
+        "captacoes": {
+          "type": "number",
+          "description": "Completed referrals/listings requested (0..9999)."
+        },
+        "metaCaptacoes": {
+          "type": "number",
+          "description": "Daily goal for referrals/listings requested (0..9999)."
+        },
+        "checklistJson": {
+          "type": "string",
+          "description": "Serialized JSON array of daily routine checklist items.",
+          "maxLength": 8000
+        },
+        "prioridadesJson": {
+          "type": "string",
+          "description": "Serialized JSON array of top 3 non-negotiable daily priorities.",
+          "maxLength": 2000
+        },
+        "vitorias": {
+          "type": "string",
+          "description": "Daily wins and progress notes.",
+          "maxLength": 1500
+        },
+        "desafios": {
+          "type": "string",
+          "description": "Objections or bottlenecks encountered.",
+          "maxLength": 1500
+        },
+        "acaoAmanha": {
+          "type": "string",
+          "description": "Concrete improvement action planned for tomorrow.",
+          "maxLength": 1500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of initial entry creation (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last modification."
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "data",
+        "energia",
+        "prospeccoes",
+        "metaProspeccoes",
+        "followups",
+        "metaFollowups",
+        "simulacoes",
+        "metaSimulacoes",
+        "visitas",
+        "metaVisitas",
+        "propostas",
+        "metaPropostas",
+        "captacoes",
+        "metaCaptacoes",
+        "checklistJson",
+        "prioridadesJson",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -692,6 +831,10 @@
     "/imobiliarias/{imobiliariaId}": {
       "schema": { "$ref": "#/entities/ImobiliariaRecord" },
       "description": "Real estate agency registry storing contact details, logo, and optional custom color palettes. Isolated to verified admins and owning agencies."
+    },
+    "/diario_alta_performance/{entryId}": {
+      "schema": { "$ref": "#/entities/DiarioAltaPerformanceRecord" },
+      "description": "Private daily performance journal entries isolated strictly to the authenticated broker owner."
     }
   }
 }

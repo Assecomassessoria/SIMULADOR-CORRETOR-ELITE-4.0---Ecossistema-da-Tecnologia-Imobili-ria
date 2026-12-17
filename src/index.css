@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Merriweather:ital,wght@0,400;0,700;1,400&family=Poppins:wght@300;400;500;600;700;800&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -214,6 +214,27 @@
   .driver-popover.driverjs-theme .driver-popover-arrow-side-right {
     border-right-color: #d4af37 !important;
   }
+
+  /* Diário do Corretor de Alta Performance */
+  .diario-sans {
+    font-family: 'Inter', sans-serif;
+  }
+
+  .diario-serif {
+    font-family: 'Merriweather', serif;
+  }
+
+  .diario-ruled-textarea {
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent,
+      transparent 31px,
+      #e5d3a7 31px,
+      #e5d3a7 32px
+    );
+    line-height: 32px;
+    font-family: 'Inter', sans-serif;
+  }
 }
 
 /* A4 single-sheet print isolation for Proposta para o Cliente */
@@ -371,6 +392,12 @@
     justify-content: center !important;
     z-index: 0 !important;
     pointer-events: none !important;
+  }
+
+  .diario-print-root {
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 }
 

@@ -14,9 +14,11 @@ import {
   ShieldCheck,
   KeyRound,
   FileDown,
+  BookOpen,
 } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { exportSistemaMarketingPdf } from "@/lib/marketingPdfGenerator";
+import { exportManualCompletoPdf } from "@/lib/manualPdfGenerator";
 import { toast } from "sonner";
 import type { ProtectedRouteRedirectState } from "@/components/ProtectedRoute";
 import CalculadoraPopup from "@/components/CalculadoraPopup";
@@ -33,6 +35,7 @@ import TourGuiado from "@/components/TourGuiado";
 import SystemLogo from "@/components/SystemLogo";
 import AccessDatabasePanel from "@/components/AccessDatabasePanel";
 import PersonalSecurityModal from "@/components/PersonalSecurityModal";
+import DiarioCorretorTab, { DIARIO_CORRETOR_LOGO_SRC } from "@/components/DiarioCorretorTab";
 import { getActiveTenant, type TenantConfig } from "@/lib/tenant";
 import {
   getImobiliariaConfig,
@@ -59,7 +62,7 @@ import {
   isMasterAccess,
 } from "@/lib/eliteUtils";
 
-type Tab = "simulacao" | "crm" | "prosoluto" | "gestao" | "dashboard";
+type Tab = "simulacao" | "crm" | "prosoluto" | "gestao" | "dashboard" | "diario";
 
 interface ChartDataState {
   financiamento: number;
@@ -342,7 +345,43 @@ const Index = () => {
               }}
             />
           )}
-          <TourGuiado onTabChange={setActiveTab} />
+          <button
+            type="button"
+            onClick={() => setActiveTab("diario")}
+            className={`px-2.5 py-1 rounded-full border transition-all flex items-center gap-1.5 text-[11px] font-bold tracking-wide shrink-0 shadow-sm ${
+              activeTab === "diario"
+                ? "border-gold bg-gold text-primary"
+                : "border-gold/50 bg-gold/15 text-gold-bright hover:bg-gold/25"
+            }`}
+            title="Diário do Corretor de Alta Performance"
+            aria-label="Abrir aba Diário do Corretor de Alta Performance"
+            aria-pressed={activeTab === "diario"}
+          >
+            <img
+              src={DIARIO_CORRETOR_LOGO_SRC}
+              alt="Diário do Corretor"
+              className="w-5 h-5 rounded object-cover border border-gold/60 shrink-0"
+            />
+            <span className="hidden sm:inline">Diário do Corretor</span>
+          </button>
+          <TourGuiado onTabChange={(tab) => setActiveTab(tab)} />
+          <button
+            type="button"
+            onClick={() => {
+              toast.info("Gerando Manual Completo do Simulador em PDF...");
+              void exportManualCompletoPdf()
+                .then((res) =>
+                  toast.success(`Manual Completo baixado com sucesso (${res.totalPages} páginas)!`),
+                )
+                .catch(() => toast.error("Não foi possível gerar o Manual Completo em PDF."));
+            }}
+            className="px-2.5 py-1.5 rounded-lg border border-gold/50 bg-gold/15 text-gold hover:bg-gold hover:text-primary transition-colors flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide shrink-0"
+            title="Baixar Manual Completo do Simulador (PDF)"
+            aria-label="Baixar Manual Completo do Simulador em PDF"
+          >
+            <BookOpen className="w-4 h-4" />
+            <span className="hidden sm:inline">Manual PDF</span>
+          </button>
           <button
             id="tour-btn-marketing"
             onClick={() => navigate("/marketing")}
@@ -443,10 +482,38 @@ const Index = () => {
         <div style={{ display: activeTab === "gestao" ? "block" : "none" }}>
           <GestaoVendas isVisitor={isVisitor} />
         </div>
+        <div style={{ display: activeTab === "diario" ? "block" : "none" }}>
+          <DiarioCorretorTab onBackToSimulacao={() => setActiveTab("simulacao")} />
+        </div>
       </main>
 
       {/* Footer */}
-      <div className="max-w-7xl 2xl:max-w-[1550px] mx-auto px-4 py-3 text-center border-t border-border print:hidden">
+      <div className="max-w-7xl 2xl:max-w-[1550px] mx-auto px-4 py-3 text-center border-t border-border print:hidden space-y-1.5">
+        <div className="flex flex-wrap items-center justify-center gap-3 text-[11px]">
+          <button
+            type="button"
+            onClick={() => {
+              toast.info("Gerando Manual Completo do Simulador em PDF...");
+              void exportManualCompletoPdf()
+                .then((res) =>
+                  toast.success(`Manual Completo baixado (${res.totalPages} páginas)!`),
+                )
+                .catch(() => toast.error("Não foi possível gerar o Manual em PDF."));
+            }}
+            className="inline-flex items-center gap-1 font-bold text-primary hover:text-gold underline transition-colors"
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            Baixar Manual Completo (PDF)
+          </button>
+          <span className="text-muted-foreground/50">·</span>
+          <button
+            type="button"
+            onClick={() => navigate("/manual")}
+            className="font-semibold text-muted-foreground hover:text-primary underline transition-colors"
+          >
+            Ler Manual Online
+          </button>
+        </div>
         <p className="text-[10px] text-muted-foreground leading-relaxed">
           © Todos os direitos reservados <strong>INFORMETEC - Tecnologia em Informações</strong> - CNPJ
           00.921557/0001-65 | Apoio: <strong>RODRIGO DIAS</strong> - Gestão TI

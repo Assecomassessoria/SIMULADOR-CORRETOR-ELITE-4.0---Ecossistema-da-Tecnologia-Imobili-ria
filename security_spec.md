@@ -41,3 +41,15 @@
 15. **Agency Status Self-Escalation**: Non-admin agency owner attempts `update` to flip `status` from `inativa` to `ativa` or hijack `ownerUid`/`email`.
 16. **Unverified Creation / Forged Timestamp**: Unverified account creates `/imobiliarias/{id}`, or client sends a forged `createdAt`/`updatedAt != request.time`.
 
+## 4. High-Performance Broker Daily Journal (`/diario_alta_performance/{entryId}`) — Invariants & Attack Payloads
+### Invariants
+1. **Strict Owner Isolation**: Every journal entry is strictly private to its owning verified user (`ownerUid == request.auth.uid`). `allow list` uses zero DB lookups (`isVerified() && resource.data.ownerUid == request.auth.uid`).
+2. **Strict Schema, Counters & String Bounds**: Every numeric counter (`prospeccoes`, `followups`, `simulacoes`, `visitas`, `propostas`, `captacoes` and their `meta*` targets) must be an integer `0..9999`. `data` must match `^\d{4}-\d{2}-\d{2}$`. `energia` must be in `['baixo', 'moderado', 'alto', 'maximo']`. `checklistJson` <= 8000, `prioridadesJson` <= 2000, reflection notes <= 1500.
+3. **Immutability & Temporal Integrity**: `id`, `ownerUid`, `data`, and `createdAt` are immutable on update; `updatedAt == request.time` is strictly enforced.
+
+### Dirty Dozen Extensions for `/diario_alta_performance/{entryId}` (Must Return PERMISSION_DENIED)
+17. **Cross-Broker Journal Read/Write**: Broker A attempts `get`, `list`, `update`, or `delete` on Broker B's daily journal entry.
+18. **Counter Overflow / Negative Metric**: Client writes negative or >9999 values for `prospeccoes` or `metaPropostas`.
+19. **Invalid Date / Shadow Key Injection**: Client writes malformed `data` (`"2026-99-99-evil"`) or extra field `adminOverride: true`.
+
+

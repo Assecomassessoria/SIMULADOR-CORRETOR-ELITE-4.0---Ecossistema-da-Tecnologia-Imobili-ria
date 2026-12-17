@@ -1,305 +1,260 @@
-import { Printer, Download, ArrowLeft } from "lucide-react";
+import { useState } from "react";
+import { ArrowLeft, Download, Printer, BookOpen, CheckCircle2, Loader2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import SystemLogo from "@/components/SystemLogo";
+import {
+  MANUAL_CHAPTERS,
+  exportManualCompletoPdf,
+} from "@/lib/manualPdfGenerator";
 
 const ManualPage = () => {
   const navigate = useNavigate();
+  const [downloading, setDownloading] = useState(false);
+
+  const handleDownloadPdf = async () => {
+    setDownloading(true);
+    toast.info("Gerando Manual Completo em PDF...");
+    try {
+      const result = await exportManualCompletoPdf();
+      toast.success(`Manual Completo baixado com sucesso (${result.totalPages} páginas)!`);
+    } catch {
+      toast.error("Não foi possível gerar o PDF do manual. Tente novamente.");
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   const handlePrint = () => {
     window.print();
   };
 
   return (
-    <div className="min-h-screen bg-white text-gray-900">
-      {/* Botões de ação - não aparecem na impressão */}
-      <div className="print:hidden sticky top-0 z-50 bg-white border-b shadow-sm px-4 py-3 flex items-center gap-3">
-        <button onClick={() => navigate("/")} className="flex items-center gap-1 text-sm text-blue-600 hover:underline">
-          <ArrowLeft className="w-4 h-4" /> Voltar
-        </button>
-        <SystemLogo className="w-8 h-8 object-cover rounded-md border border-amber-500/40 shadow-sm flex-shrink-0" />
-        <div className="flex-1" />
-        <button
-          onClick={handlePrint}
-          className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition-colors"
-        >
-          <Download className="w-4 h-4" /> Salvar como PDF / Imprimir
-        </button>
-      </div>
+    <div className="min-h-screen bg-slate-50 text-slate-900">
+      {/* Barra superior de ações */}
+      <header className="print:hidden sticky top-0 z-50 bg-[#08142b] text-white border-b-2 border-[#c8a146]/60 shadow-md">
+        <div className="max-w-4xl mx-auto px-4 py-3 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => navigate("/")}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#eed180] hover:text-white transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Voltar ao Simulador
+          </button>
 
-      {/* Conteúdo do Manual */}
-      <div className="max-w-3xl mx-auto px-6 py-10 print:px-4 print:py-2">
-        {/* Capa */}
-        <div className="text-center mb-12 print:mb-8">
-          <SystemLogo className="w-20 h-20 mx-auto mb-4 object-cover rounded-2xl border-2 border-amber-400/60 shadow-md" />
-          <h1 className="text-3xl font-bold uppercase tracking-wider text-gray-900 mb-2">Manual Completo</h1>
-          <h2 className="text-xl font-semibold text-amber-600 mb-1">Simulador Corretor de Elite 4.0</h2>
-          <p className="text-sm text-gray-500">Venda Segura — Informetec</p>
-          <p className="text-xs text-gray-400 mt-2">Gerado em: {new Date().toLocaleDateString("pt-BR")}</p>
-          <hr className="mt-6 border-amber-300" />
+          <div className="hidden sm:flex items-center gap-2 ml-2 pl-3 border-l border-white/15">
+            <SystemLogo className="w-7 h-7 object-cover rounded-md border border-[#c8a146]/50 flex-shrink-0" />
+            <span className="text-xs font-bold uppercase tracking-wider text-[#eed180]">
+              Manual Completo 4.0
+            </span>
+          </div>
+
+          <div className="flex-1" />
+
+          <button
+            type="button"
+            onClick={handlePrint}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-white/20 text-xs font-semibold text-white/90 hover:bg-white/10 transition-colors"
+          >
+            <Printer className="w-4 h-4" />
+            <span className="hidden sm:inline">Imprimir</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={downloading}
+            onClick={() => void handleDownloadPdf()}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#c8a146] text-[#08142b] text-xs font-extrabold uppercase tracking-wide hover:bg-[#dcb558] transition-colors disabled:opacity-60 shadow"
+          >
+            {downloading ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Download className="w-4 h-4" />
+            )}
+            {downloading ? "Gerando PDF..." : "Baixar Manual Completo (PDF)"}
+          </button>
         </div>
+      </header>
 
-        {/* Índice */}
-        <section className="mb-10">
-          <h3 className="text-lg font-bold text-gray-800 mb-3 border-b pb-1">📋 Índice</h3>
-          <ol className="list-decimal list-inside space-y-1 text-sm text-gray-700">
-            <li>Visão Geral do Sistema</li>
-            <li>Acesso e Senhas</li>
-            <li>Tela de Login</li>
-            <li>Simulação Técnica</li>
-            <li>Integração CAIXA SIMULADOR</li>
-            <li>Pró Soluto</li>
-            <li>Dashboard</li>
-            <li>Gestão de Vendas</li>
-            <li>Painel Administrativo</li>
-            <li>Licenciamento e Ativação</li>
-            <li>Contato e Suporte</li>
-          </ol>
-        </section>
+      {/* Conteúdo Principal */}
+      <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8 print:px-2 print:py-2 space-y-8">
+        {/* Capa / Hero */}
+        <section className="rounded-2xl bg-[#08142b] text-white p-6 sm:p-8 border-2 border-[#c8a146]/60 shadow-lg text-center space-y-4">
+          <SystemLogo className="w-20 h-20 mx-auto object-cover rounded-2xl border-2 border-[#c8a146]/70 shadow-md bg-white/95 p-1" />
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#eed180]">
+              Documentação Oficial do Usuário
+            </p>
+            <h1 className="text-2xl sm:text-3xl font-extrabold uppercase tracking-wide">
+              Manual Completo do Simulador
+            </h1>
+            <p className="text-sm sm:text-base font-semibold text-[#c8a146]">
+              Simulador Corretor de Elite 4.0 — Venda Segura
+            </p>
+            <p className="text-xs text-slate-300">
+              14 Capítulos · Atualizado em {new Date().toLocaleDateString("pt-BR")}
+            </p>
+          </div>
 
-        {/* 1. Visão Geral */}
-        <section className="mb-8">
-          <h3 className="text-lg font-bold text-gray-800 mb-2 border-b pb-1">1. Visão Geral do Sistema</h3>
-          <p className="text-sm text-gray-700 leading-relaxed">
-            O <strong>Simulador Corretor de Elite 4.0</strong> é uma ferramenta profissional para corretores
-            imobiliários que permite simular financiamentos habitacionais, calcular valores de pró-soluto, gerenciar
-            vendas e visualizar dashboards com dados da simulação. O sistema possui versão DEMO (gratuita com
-            limitações) e versão FULL (licenciada com todas as funcionalidades).
-          </p>
-        </section>
-
-        {/* 2. Acesso e Senhas */}
-        <section className="mb-8">
-          <h3 className="text-lg font-bold text-gray-800 mb-2 border-b pb-1">2. Acesso e Senhas</h3>
-          <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-sm">
-            <p className="font-bold text-red-600 mb-3">⚠️ CONFIDENCIAL — Não compartilhe estas informações</p>
-            <table className="w-full text-left">
-              <thead>
-                <tr className="border-b border-amber-300">
-                  <th className="py-1 text-gray-700">Função</th>
-                  <th className="py-1 text-gray-700">Senha</th>
-                </tr>
-              </thead>
-              <tbody className="text-gray-800 font-mono text-xs">
-                <tr className="border-b border-amber-100">
-                  <td className="py-2">Demo (acesso demonstração)</td>
-                  <td className="py-2 font-bold">#Lou@472370</td>
-                </tr>
-                <tr className="border-b border-amber-100">
-                  <td className="py-2">Painel Admin (Manutenção Dados)</td>
-                  <td className="py-2 font-bold text-amber-700">Solicite ao gestor</td>
-                </tr>
-                <tr className="border-b border-amber-100">
-                  <td className="py-2">Painel DEMOADM (Cadastro)</td>
-                  <td className="py-2 font-bold">#Lou472370@56</td>
-                </tr>
-                <tr className="border-b border-amber-100">
-                  <td className="py-2">Senha Master (Licenciamento)</td>
-                  <td className="py-2 font-bold">072.801.868.310</td>
-                </tr>
-                <tr>
-                  <td className="py-2">Senhas de licença (temporárias)</td>
-                  <td className="py-2 font-bold">Formato ELITE-XXXXXXXX</td>
-                </tr>
-              </tbody>
-            </table>
+          <div className="print:hidden pt-2 flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              disabled={downloading}
+              onClick={() => void handleDownloadPdf()}
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#c8a146] text-[#08142b] text-sm font-extrabold uppercase tracking-wide hover:bg-[#dcb558] transition-colors disabled:opacity-60 shadow-lg"
+            >
+              {downloading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Download className="w-4 h-4" />
+              )}
+              {downloading ? "Preparando PDF..." : "Baixar Manual Completo em PDF"}
+            </button>
           </div>
         </section>
 
-        {/* 3. Tela de Login */}
-        <section className="mb-8">
-          <h3 className="text-lg font-bold text-gray-800 mb-2 border-b pb-1">3. Tela de Login</h3>
-          <p className="text-sm text-gray-700 leading-relaxed mb-2">A tela de login oferece as seguintes opções:</p>
-          <ul className="list-disc list-inside text-sm text-gray-700 space-y-1">
-            <li>
-              <strong>Campo de senha:</strong> Aceita senha demo, senha ELITE-XXXXXXXX (licença) ou Senha Master
-            </li>
-            <li>
-              <strong>Adquira Licença:</strong> Link para aquisição da versão completa
-            </li>
-            <li>
-              <strong>Fale Conosco:</strong> Formulário de contato com campos Nome, WhatsApp, Email, CRECI, Cidade e
-              Mensagem
-            </li>
-            <li>
-              <strong>Senhas ELITE:</strong> Permitem acesso temporário validado com exibição dos dias restantes
-            </li>
-            <li>
-              <strong>Alerta de expiração:</strong> Aparece quando restam 3 dias ou menos para vencer
-            </li>
-          </ul>
-        </section>
-
-        {/* 4. Simulação Técnica */}
-        <section className="mb-8">
-          <h3 className="text-lg font-bold text-gray-800 mb-2 border-b pb-1">4. Simulação Técnica</h3>
-          <p className="text-sm text-gray-700 leading-relaxed mb-2">
-            Aba principal do sistema. Permite simular financiamentos com os seguintes campos:
-          </p>
-          <ul className="list-disc list-inside text-sm text-gray-700 space-y-1">
-            <li>Valor de Avaliação e Valor de Venda da CAIXA</li>
-            <li>Aprovação do cliente (valor financiado)</li>
-            <li>FGTS e Subsídios</li>
-            <li>Parcelas intermediárias, obras, chaves</li>
-            <li>Sinal e condições de entrada</li>
-            <li>Cálculo automático de entrada para a construtora</li>
-            <li>Data de simulação e validade automática (5 dias)</li>
-          </ul>
-        </section>
-
-        {/* 5. Integração CAIXA SIMULADOR */}
-        <section className="mb-8">
-          <h3 className="text-lg font-bold text-gray-800 mb-2 border-b pb-1">5. Integração CAIXA SIMULADOR</h3>
-          <p className="text-sm text-gray-700 leading-relaxed mb-2">
-            O sistema possui <strong>dois botões</strong> para acesso ao simulador da Caixa:
-          </p>
-          <ul className="list-disc list-inside text-sm text-gray-700 space-y-1">
-            <li>
-              <strong>Botão no topo:</strong> Abre o site da CAIXA diretamente em nova aba (acesso rápido)
-            </li>
-            <li>
-              <strong>Botão na seção "Simulação Técnica":</strong> Exibe alerta de orientação, ativa mensagem
-              "Aguardando dados da simulação..." e abre em nova aba. Ao retornar, o corretor clica em "Já preenchi os
-              dados" para continuar
-            </li>
-          </ul>
-          <p className="text-xs text-gray-500 mt-2">URL: https://simuladorhabitacao.caixa.gov.br/simulacao</p>
-        </section>
-
-        {/* 6. Pró Soluto */}
-        <section className="mb-8">
-          <h3 className="text-lg font-bold text-gray-800 mb-2 border-b pb-1">6. Pró Soluto</h3>
-          <p className="text-sm text-gray-700 leading-relaxed">
-            Calculadora de parcelas pró-soluto. Permite simular parcelamentos com valores de entrada, número de parcelas
-            e taxas, gerando um resumo detalhado dos valores a serem pagos pelo cliente diretamente à construtora.
-          </p>
-        </section>
-
-        {/* 7. Dashboard */}
-        <section className="mb-8">
-          <h3 className="text-lg font-bold text-gray-800 mb-2 border-b pb-1">7. Dashboard</h3>
-          <p className="text-sm text-gray-700 leading-relaxed">
-            Visualização gráfica dos dados da simulação atual, incluindo: financiamento, FGTS, subsídios, entrada,
-            sinal, intermediárias, obras, chaves, avaliação e lançamento. Os gráficos são atualizados automaticamente
-            conforme os dados da Simulação Técnica são preenchidos.
-          </p>
-        </section>
-
-        {/* 8. Gestão de Vendas */}
-        <section className="mb-8">
-          <h3 className="text-lg font-bold text-gray-800 mb-2 border-b pb-1">8. Gestão de Vendas</h3>
-          <p className="text-sm text-gray-700 leading-relaxed">
-            Módulo para gerenciamento e acompanhamento das vendas realizadas. Permite registrar clientes, status de
-            negociação e acompanhar o funil de vendas do corretor.
-          </p>
-        </section>
-
-        {/* 9. Painel Administrativo */}
-        <section className="mb-8">
-          <h3 className="text-lg font-bold text-gray-800 mb-2 border-b pb-1">9. Painel Administrativo</h3>
-          <p className="text-sm text-gray-700 leading-relaxed mb-2">
-            Acessível pelo ícone ⚙️ no header. Permite configurar:
-          </p>
-          <ul className="list-disc list-inside text-sm text-gray-700 space-y-1">
-            <li>Dados do empreendimento (nome, imagem)</li>
-            <li>Dados do corretor (nome, CRECI, imagem)</li>
-            <li>Valores padrão para simulações</li>
-            <li>Gestão de licenças DEMO (cadastro e controle)</li>
-          </ul>
-          <p className="text-sm text-gray-700 mt-2">
-            <strong>Senha do painel:</strong> fornecida pelo gestor da licença (não publicada por segurança).
-          </p>
-        </section>
-
-        {/* 10. Licenciamento */}
-        <section className="mb-8">
-          <h3 className="text-lg font-bold text-gray-800 mb-2 border-b pb-1">10. Licenciamento e Ativação</h3>
-          <p className="text-sm text-gray-700 leading-relaxed mb-2">
-            O fluxo de ativação da versão completa segue 4 etapas:
-          </p>
-          <ol className="list-decimal list-inside text-sm text-gray-700 space-y-1">
-            <li>
-              Entrada da <strong>Senha Master</strong> (
-              <code className="bg-gray-100 px-1 rounded">072.801.868.310</code>)
-            </li>
-            <li>
-              Definição de uma nova <strong>Senha de Liberação</strong> (Master do Cliente)
-            </li>
-            <li>Confirmação da senha</li>
-            <li>
-              Criação de um <strong>PIN de 6 dígitos</strong> do usuário
-            </li>
-          </ol>
-          <p className="text-xs text-gray-500 mt-2">O estado de ativação é mantido no localStorage do navegador.</p>
-        </section>
-
-        {/* 11. Contato */}
-        <section className="mb-8">
-          <h3 className="text-lg font-bold text-gray-800 mb-2 border-b pb-1">11. Contato e Suporte</h3>
-          <div className="text-sm text-gray-700 space-y-1">
-            <p>
-              <strong>LOURENÇO JUNIOR</strong> — Consultor Imobiliário
-            </p>
-            <p>CRECI/SP 237.626-F</p>
-            <p>Email: lourenco.consultorimob@gmail.com</p>
-            <p className="mt-2">
-              <strong>RODRIGO DIAS</strong> — Gestão TI
-            </p>
+        {/* Sumário Interativo */}
+        <section className="rounded-xl bg-white border border-slate-200 p-5 sm:p-6 shadow-sm">
+          <div className="flex items-center gap-2 mb-4 pb-2 border-b border-slate-200">
+            <BookOpen className="w-5 h-5 text-[#c8a146]" />
+            <h2 className="text-base font-extrabold uppercase tracking-wide text-[#08142b]">
+              Sumário Completo (14 Capítulos)
+            </h2>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {MANUAL_CHAPTERS.map((chapter) => (
+              <a
+                key={chapter.number}
+                href={`#capitulo-${chapter.number}`}
+                className="flex items-start gap-2.5 p-2.5 rounded-lg border border-slate-200/80 hover:border-[#c8a146] hover:bg-amber-50/40 transition-colors no-underline"
+              >
+                <span className="w-7 h-7 rounded-md bg-[#08142b] text-[#eed180] text-xs font-bold flex items-center justify-center shrink-0">
+                  {String(chapter.number).padStart(2, "0")}
+                </span>
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-[#08142b] leading-snug">
+                    {chapter.title}
+                  </div>
+                  <div className="text-[11px] text-slate-500 truncate">
+                    {chapter.subtitle}
+                  </div>
+                </div>
+              </a>
+            ))}
           </div>
         </section>
 
-        {/* Navegação do App */}
-        <section className="mb-8">
-          <h3 className="text-lg font-bold text-gray-800 mb-2 border-b pb-1">Navegação</h3>
-          <p className="text-sm text-gray-700 leading-relaxed mb-2">
-            O app possui uma barra de navegação fixa na parte inferior com as seguintes abas:
-          </p>
-          <table className="w-full text-sm text-left">
-            <thead>
-              <tr className="border-b">
-                <th className="py-1">Aba</th>
-                <th className="py-1">Ícone</th>
-                <th className="py-1">Função</th>
-              </tr>
-            </thead>
-            <tbody className="text-gray-700">
-              <tr className="border-b">
-                <td className="py-1">Simulação</td>
-                <td>🧮</td>
-                <td>Simulação Técnica de Financiamento</td>
-              </tr>
-              <tr className="border-b">
-                <td className="py-1">Pró Soluto</td>
-                <td>📄</td>
-                <td>Calculadora Pró Soluto</td>
-              </tr>
-              <tr className="border-b">
-                <td className="py-1">Dashboard</td>
-                <td>📊</td>
-                <td>Gráficos da simulação</td>
-              </tr>
-              <tr className="border-b">
-                <td className="py-1">Gestão</td>
-                <td>📈</td>
-                <td>Gestão de Vendas</td>
-              </tr>
-              <tr>
-                <td className="py-1">Sair</td>
-                <td>🚪</td>
-                <td>Logout do sistema</td>
-              </tr>
-            </tbody>
-          </table>
-        </section>
+        {/* Capítulos */}
+        <div className="space-y-6">
+          {MANUAL_CHAPTERS.map((chapter) => (
+            <article
+              key={chapter.number}
+              id={`capitulo-${chapter.number}`}
+              className="rounded-xl bg-white border border-slate-200 shadow-sm overflow-hidden scroll-mt-20"
+            >
+              <div className="bg-[#08142b] text-white px-5 py-4 border-l-4 border-[#c8a146]">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-[#eed180]">
+                  Capítulo {String(chapter.number).padStart(2, "0")}
+                </span>
+                <h2 className="text-base sm:text-lg font-extrabold mt-0.5">{chapter.title}</h2>
+                <p className="text-xs text-slate-300 mt-0.5">{chapter.subtitle}</p>
+              </div>
+
+              <div className="p-5 sm:p-6 space-y-5">
+                <p className="text-sm text-slate-700 leading-relaxed">{chapter.intro}</p>
+
+                {chapter.sections.map((section) => (
+                  <div key={section.heading} className="space-y-3">
+                    <h3 className="text-sm font-extrabold text-[#08142b] border-b border-[#c8a146]/40 pb-1">
+                      {section.heading}
+                    </h3>
+
+                    {section.paragraphs?.map((p, idx) => (
+                      <p key={idx} className="text-sm text-slate-700 leading-relaxed">
+                        {p}
+                      </p>
+                    ))}
+
+                    {section.bullets && (
+                      <ul className="space-y-1.5">
+                        {section.bullets.map((b, idx) => (
+                          <li key={idx} className="flex items-start gap-2 text-sm text-slate-700 leading-relaxed">
+                            <CheckCircle2 className="w-4 h-4 text-[#c8a146] shrink-0 mt-0.5" />
+                            <span>{b}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+
+                    {section.steps && (
+                      <ol className="space-y-2">
+                        {section.steps.map((s, idx) => (
+                          <li key={idx} className="flex items-start gap-2.5 text-sm text-slate-700 leading-relaxed">
+                            <span className="w-5 h-5 rounded bg-[#08142b] text-[#eed180] text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                              {idx + 1}
+                            </span>
+                            <span>{s}</span>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+
+                    {section.table && (
+                      <div className="overflow-x-auto rounded-lg border border-slate-200">
+                        <table className="w-full text-xs text-left border-collapse">
+                          <thead>
+                            <tr className="bg-[#08142b] text-[#eed180]">
+                              {section.table.headers.map((h) => (
+                                <th key={h} className="px-3 py-2 font-bold uppercase tracking-wide">
+                                  {h}
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-200">
+                            {section.table.rows.map((row, rIdx) => (
+                              <tr key={rIdx} className={rIdx % 2 === 0 ? "bg-slate-50/70" : "bg-white"}>
+                                {row.map((cell, cIdx) => (
+                                  <td
+                                    key={cIdx}
+                                    className={`px-3 py-2 align-top ${
+                                      cIdx === 0 ? "font-bold text-[#08142b]" : "text-slate-700"
+                                    }`}
+                                  >
+                                    {cell}
+                                  </td>
+                                ))}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+
+                    {section.tip && (
+                      <div className="rounded-lg border border-amber-300 bg-amber-50/80 px-4 py-3 text-xs text-amber-950 leading-relaxed">
+                        {section.tip}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </article>
+          ))}
+        </div>
 
         {/* Rodapé */}
-        <div className="mt-12 pt-4 border-t text-center text-xs text-gray-400">
+        <footer className="pt-6 pb-8 border-t border-slate-200 text-center text-xs text-slate-500 space-y-1">
           <p>
-            © Todos os direitos reservados — INFORMETEC - Tecnologia em Informações - CNPJ 00.921.557/0001-65 | RORIGO
-            DIAS - GESTÃO TI
+            © Todos os direitos reservados — <strong>INFORMETEC - Tecnologia em Informações</strong> · CNPJ
+            00.921.557/0001-65 | Apoio TI: <strong>Rodrigo Dias</strong>
           </p>
-          <p className="mt-1">SIMULADOR CORRETOR DE ELITE 4.0 — Vendas Seguras — Informetec</p>
-        </div>
-      </div>
+          <p>
+            SIMULADOR CORRETOR DE ELITE 4.0 — Venda Segura · Lourenço Junior (CRECI/SP 237.626-F) · (11) 94677-0656
+          </p>
+        </footer>
+      </main>
     </div>
   );
 };

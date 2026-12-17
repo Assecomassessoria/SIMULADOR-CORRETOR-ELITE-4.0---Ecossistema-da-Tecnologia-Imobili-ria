@@ -32,6 +32,14 @@ service cloud.firestore {
       return hex is string && hex.size() >= 4 && hex.size() <= 7 && hex.matches('^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$');
     }
 
+    function isValidIsoDate(d) {
+      return d is string && d.size() == 10 && d.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidCounter(n) {
+      return n is int && n >= 0 && n <= 9999;
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -249,6 +257,55 @@ service cloud.firestore {
         && data.status is string && data.status.size() <= 16 && data.status in ['ativa', 'inativa']
         && isValidId(data.ownerUid)
         && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDiarioEntry(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'data', 'energia',
+          'prospeccoes', 'metaProspeccoes',
+          'followups', 'metaFollowups',
+          'simulacoes', 'metaSimulacoes',
+          'visitas', 'metaVisitas',
+          'propostas', 'metaPropostas',
+          'captacoes', 'metaCaptacoes',
+          'checklistJson', 'prioridadesJson',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'data', 'energia',
+          'prospeccoes', 'metaProspeccoes',
+          'followups', 'metaFollowups',
+          'simulacoes', 'metaSimulacoes',
+          'visitas', 'metaVisitas',
+          'propostas', 'metaPropostas',
+          'captacoes', 'metaCaptacoes',
+          'checklistJson', 'prioridadesJson',
+          'vitorias', 'desafios', 'acaoAmanha',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && isValidIsoDate(data.data)
+        && data.energia is string && data.energia.size() <= 16 && data.energia in ['baixo', 'moderado', 'alto', 'maximo']
+        && isValidCounter(data.prospeccoes)
+        && isValidCounter(data.metaProspeccoes)
+        && isValidCounter(data.followups)
+        && isValidCounter(data.metaFollowups)
+        && isValidCounter(data.simulacoes)
+        && isValidCounter(data.metaSimulacoes)
+        && isValidCounter(data.visitas)
+        && isValidCounter(data.metaVisitas)
+        && isValidCounter(data.propostas)
+        && isValidCounter(data.metaPropostas)
+        && isValidCounter(data.captacoes)
+        && isValidCounter(data.metaCaptacoes)
+        && data.checklistJson is string && data.checklistJson.size() <= 8000
+        && data.prioridadesJson is string && data.prioridadesJson.size() <= 2000
+        && (!('vitorias' in data) || (data.vitorias is string && data.vitorias.size() <= 1500))
+        && (!('desafios' in data) || (data.desafios is string && data.desafios.size() <= 1500))
+        && (!('acaoAmanha' in data) || (data.acaoAmanha is string && data.acaoAmanha.size() <= 1500))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -604,6 +661,46 @@ service cloud.firestore {
         isAdmin()
         || (isVerified() && resource.data.ownerUid == request.auth.uid)
       );
+    }
+
+    // === Collection: /diario_alta_performance/{entryId} (Private Broker Daily Performance Journal) ===
+    match /diario_alta_performance/{entryId} {
+      allow get: if isValidId(entryId) && isVerified() && resource.data.ownerUid == request.auth.uid;
+
+      // Pillar 8: Zero DB lookups inside allow list
+      allow list: if isVerified() && resource.data.ownerUid == request.auth.uid;
+
+      allow create: if isVerified()
+        && isValidId(entryId)
+        && isValidDiarioEntry(incoming())
+        && incoming().id == entryId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(entryId)
+        && isValidDiarioEntry(incoming())
+        && existing().ownerUid == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().data == existing().data
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'energia',
+          'prospeccoes', 'metaProspeccoes',
+          'followups', 'metaFollowups',
+          'simulacoes', 'metaSimulacoes',
+          'visitas', 'metaVisitas',
+          'propostas', 'metaPropostas',
+          'captacoes', 'metaCaptacoes',
+          'checklistJson', 'prioridadesJson',
+          'vitorias', 'desafios', 'acaoAmanha',
+          'updatedAt'
+        ]);
+
+      allow delete: if isValidId(entryId) && isVerified() && resource.data.ownerUid == request.auth.uid;
     }
   }
 }

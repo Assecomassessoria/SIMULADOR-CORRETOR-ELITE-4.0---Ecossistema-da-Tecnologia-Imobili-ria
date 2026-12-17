@@ -14,7 +14,10 @@ import {
   Lock,
   ShoppingCart,
   Loader2,
+  BookOpen,
 } from "lucide-react";
+import { toast } from "sonner";
+import { exportManualCompletoPdf } from "@/lib/manualPdfGenerator";
 import DemoAdminPanel from "@/components/DemoAdminPanel";
 import AccessDatabasePanel from "@/components/AccessDatabasePanel";
 import SystemLogo from "@/components/SystemLogo";
@@ -2224,6 +2227,22 @@ export default function LoginScreen({ onLogin, sessionKicked, onSessionKickedAck
                       Alterar Senha de 6 Dígitos
                     </button>
                   )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      toast.info("Gerando Manual Completo do Simulador em PDF...");
+                      void exportManualCompletoPdf()
+                        .then((res) =>
+                          toast.success(`Manual Completo baixado (${res.totalPages} páginas)!`),
+                        )
+                        .catch(() => toast.error("Não foi possível gerar o Manual em PDF."));
+                    }}
+                    className="w-full min-h-[42px] py-2.5 px-3 rounded-xl border border-gold/45 bg-gold/10 text-gold text-xs font-bold uppercase tracking-wide hover:bg-gold hover:text-[#08142b] transition-colors flex items-center justify-center gap-2"
+                  >
+                    <BookOpen className="w-4 h-4 shrink-0" />
+                    Baixar Manual Completo (PDF)
+                  </button>
                 </div>
               </div>
             </section>

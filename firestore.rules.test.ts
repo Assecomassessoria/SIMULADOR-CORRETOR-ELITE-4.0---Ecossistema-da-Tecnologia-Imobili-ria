@@ -103,4 +103,18 @@ describe("Firestore Security Rules — Multi-Tenant & Hybrid Auth Verification",
     expect(rules).toContain("incoming().ownerUid == existing().ownerUid");
     expect(rules).toContain("incoming().status == existing().status");
   });
+
+  it("enforces owner isolation, integer counter bounds, and date format on /diario_alta_performance/{entryId}", () => {
+    const diarioProps = blueprint.entities.DiarioAltaPerformanceRecord.properties;
+    expect(blueprint.firestore["/diario_alta_performance/{entryId}"]).toBeDefined();
+    expect(diarioProps.data.pattern).toBe("^\\d{4}-\\d{2}-\\d{2}$");
+    expect(rules).toContain("function isValidIsoDate(d)");
+    expect(rules).toContain("function isValidCounter(n)");
+    expect(rules).toContain("function isValidDiarioEntry(data)");
+    expect(rules).toContain("match /diario_alta_performance/{entryId}");
+    expect(rules).toContain(`<= ${diarioProps.checklistJson.maxLength}`);
+    expect(rules).toContain(`<= ${diarioProps.prioridadesJson.maxLength}`);
+    expect(rules).toContain(`<= ${diarioProps.vitorias.maxLength}`);
+    expect(rules).toContain("['baixo', 'moderado', 'alto', 'maximo']");
+  });
 });
